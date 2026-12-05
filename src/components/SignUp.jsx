@@ -7,7 +7,13 @@ import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
-function accountError(error, fallback) {
+function accountError(error, fallback, registering = false) {
+  if ([502, 503, 504].includes(error?.response?.status)
+    || (!error?.response && ["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"].includes(error?.code))) {
+    return registering
+      ? "Cannot reach Notes right now. Your account may have been created. Wait a minute, then try logging in before signing up again."
+      : "Cannot reach Notes right now. Wait a minute, then try logging in again. Your details are still here.";
+  }
   if (error?.response?.status !== 429) return fallback;
   const seconds = Number(error.response.headers?.["retry-after"]);
   return Number.isInteger(seconds) && seconds > 0 && seconds <= 900
@@ -49,7 +55,7 @@ function SignUp() {
         } catch (error) {
           setErrorMessage(error?.response?.status === 409
             ? "Username is unavailable. Choose another username and try again."
-            : accountError(error, "Could not create your account. Check your details and try again."));
+            : accountError(error, "Could not create your account. Check your details and try again.", true));
           toast.error("User Signing In Failed", { id: "register" });
         }
       } else if (isRegisterOrLogin === "login") {

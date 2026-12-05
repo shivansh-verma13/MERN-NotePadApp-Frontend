@@ -118,3 +118,6 @@ Next: approved existing-host shared proxy setting, verified backup/restore befor
 ## November 10, 2026 — current release and next slice
 
 The November 5 paired release and November 9 Render health configuration supersede the older release blockers above. This slice addresses interrupted uploads at the Netlify Function boundary; the regression verifies the upstream receives no partial write. Keep Netlify pinned during source delivery. Next: an opt-in owner-scoped note summary, beginning with synthetic evaluation and no live provider transfer.
+
+## December 5 reliability checkpoint
+Account outage recovery and compatible dependency patches verified; see UPGRADE_LOG.md and docs/DECISIONS.md. Keep Notes active. Next: complete exact-head CI/preview, normal merge and locked publication; investigate bounded readiness-aware read recovery separately without replaying writes.
