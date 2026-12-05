@@ -66,6 +66,42 @@ test("registration blocks duplicate submits and retains fields after a failure",
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
+test.each(["register", "login" ])("%s distinguishes unavailable service from invalid details and retries only on submit", async mode => {
+  for (const error of [
+    { response: { status: 502, data: { message: "private upstream detail" } } },
+    { response: { status: 503 } }, { response: { status: 504 } },
+    { code: "ECONNABORTED" }, { code: "ETIMEDOUT" }, { code: "ERR_NETWORK" },
+  ]) {
+    const fail = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(undefined);
+    useAuth.mockReturnValue({ register: fail, login: fail, isLoggedIn: false, username: "" });
+    const view = render(<SignUp />);
+    if (mode === "login") fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
+    fireEvent.submit(screen.getByRole("form"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Cannot reach Notes right now");
+    expect(alert).toHaveTextContent("Wait a minute");
+    expect(alert).not.toHaveTextContent(/Check your details|private upstream/);
+    if (mode === "register") expect(alert).toHaveTextContent("try logging in before signing up again");
+    expect(screen.getByLabelText("Username")).toHaveValue("synthetic");
+    expect(screen.getByLabelText("Password")).toHaveValue("test password");
+    expect(fail).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: mode === "login" ? "Log In" : "Sign Up" })).toBeEnabled();
+    fireEvent.submit(screen.getByRole("form"));
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(2));
+    view.unmount();
+  }
+});
+
+test("invalid login keeps credential correction guidance", async () => {
+  useAuth.mockReturnValue({ login: vi.fn().mockRejectedValue({ response: { status: 401 } }), isLoggedIn: false, username: "" });
+  render(<SignUp />);
+  fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+  fireEvent.submit(screen.getByRole("form"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check your details");
+});
+
 test("successful login navigates to notes", async () => {
   const login = vi.fn().mockResolvedValue(undefined);
   useAuth.mockReturnValue({ login, isLoggedIn: false, username: "" });
