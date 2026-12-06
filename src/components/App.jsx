@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Footer from "./Footer";
 import Heading from "./Heading";
+import ResearchFolio from "./ResearchFolio";
 import Note from "./Note";
 import AddNote from "./AddNote";
 import { useAuth } from "../context/AuthContext";
@@ -14,7 +15,17 @@ import {
   updateUserNote,
 } from "../helpers/api-communicators";
 
+const researchEnabled = process.env.REACT_APP_RESEARCH_FOLIO !== "off";
+
 function App() {
+  const auth = useAuth();
+  return <NotesWorkspace key={JSON.stringify([auth?.isLoggedIn, auth?.sessionVersion, auth?.username])} auth={auth} />;
+}
+
+function NotesWorkspace({ auth }) {
+  const [view, setView] = useState("notes");
+  const [traceNote, setTraceNote] = useState(null);
+  const [researchPaused, setResearchPaused] = useState(false);
   const [listItems, setListItem] = useState([]);
   const [query, setQuery] = useState("");
   const [notesStatus, setNotesStatus] = useState("loading");
@@ -23,7 +34,6 @@ function App() {
   const [mutationError, setMutationError] = useState("");
   const pendingMutation = useRef(null);
   const session = useRef(null);
-  const auth = useAuth();
   const navigate = useNavigate();
   const search = query.trim().toLowerCase();
   const visibleNotes = listItems.filter(note =>
@@ -139,7 +149,8 @@ function App() {
 
   return (
     <div className="notes-workspace">
-      <Heading />
+      <Heading view={view} onNavigate={setView} researchEnabled={researchEnabled && notesStatus === "ready"} />
+      <main hidden={view !== "notes"}>
       <h1 className="note-heading">
         <Avatar sx={{ mr: 2, bgcolor: "#80BCBD" }}>
           {auth && auth?.username ? capitalizeFirstLetter(auth?.username) : ""}
@@ -180,6 +191,10 @@ function App() {
                 updateNote={updateNote}
                 loadLatestNote={loadLatestNote}
                 disabled={Boolean(mutation)}
+                onTrace={researchEnabled && !researchPaused ? id => {
+                  setTraceNote({ id });
+                  setView("research");
+                } : undefined}
               />
             );
           })}
@@ -187,6 +202,20 @@ function App() {
         </>}
       </section>
       <Footer />
+      </main>
+      {researchEnabled && notesStatus === "ready" && <div hidden={view !== "research"}>
+        {researchPaused ? (
+          <main className="research-folio" aria-labelledby="research-paused-heading">
+            <h1 id="research-paused-heading">Research Folio</h1>
+            <p role="alert">Research is paused because the current note list could not be matched to this workspace. Copy any unsaved drafts in Notes before reloading the page.</p>
+            <button type="button" className="folio-primary" onClick={() => setView("notes")}>Return to Notes</button>
+          </main>
+        ) : <ResearchFolio notes={listItems} traceNote={traceNote} active={view === "research"}
+          recheckSession={auth.refreshAuth} pauseResearch={() => {
+            setTraceNote(null);
+            setResearchPaused(true);
+          }} />}
+      </div>}
     </div>
   );
 }

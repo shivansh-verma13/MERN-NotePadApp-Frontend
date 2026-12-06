@@ -8,7 +8,12 @@ import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../helpers/api-communicators", () => ({ getAllUserNotes: vi.fn(), createNote: vi.fn(), deleteUserNote: vi.fn(), updateUserNote: vi.fn() }));
-vi.mock("./Heading", () => ({ default: () => null }));
+vi.mock("./Heading", () => ({
+  default: ({ onNavigate, researchEnabled }) => researchEnabled && <>
+    <button type="button" onClick={() => onNavigate("notes")}>Notes</button>
+    <button type="button" onClick={() => onNavigate("research")}>Research</button>
+  </>,
+}));
 vi.mock("./Footer", () => ({ default: () => null }));
 const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));
@@ -398,4 +403,166 @@ test('an old-session comparison is cancelled and cannot expose the previous owne
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByDisplayValue('Private previous-owner content')).not.toBeInTheDocument();
   expect(screen.queryByText('Book the train')).not.toBeInTheDocument();
+});
+
+const folioFixtures = [
+  { _id: "launch", title: "Launch outline", content: "Start the pilot with five customers.", revision: 2 },
+  { _id: "research", title: "Interview record", content: "Five customers volunteered for the pilot.", revision: 2 },
+  { _id: "staffing", title: "Staffing", content: "Pilot onboarding lead is unassigned.", revision: 2 },
+];
+
+async function traceInterview() {
+  fireEvent.click(await screen.findByRole("button", { name: "Trace an idea from Launch outline" }));
+  fireEvent.click(screen.getByText("0 selected notes"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Interview record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  return screen.getByRole("region", { name: "Sources" });
+}
+
+test("trace verifies and highlights an exact saved passage, leaves a creation draft intact and preserves pins across views", async () => {
+  authenticated();
+  getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Unsaved launch draft" } });
+  const sources = await traceInterview();
+  expect(within(sources).getAllByRole("heading", { level: 3 })).toHaveLength(1);
+  expect(within(sources).getByText("Matched words: five, customers, pilot")).toBeVisible();
+  fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  const original = await screen.findByRole("region", { name: "Interview record" });
+  expect(within(original).getByText("Five customers volunteered for the pilot.").tagName).toBe("MARK");
+  expect(within(original).getByRole("heading")).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+  expect(screen.getByLabelText("Title")).toHaveValue("Unsaved launch draft");
+  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  expect(screen.getByRole("button", { name: "Remove pin" })).toBeVisible();
+  expect(getAllUserNotes).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ["changed", { userNotes: [{ ...folioFixtures[1], revision: 3 }] }, /This source changed/],
+  ["deleted", { userNotes: [folioFixtures[0]] }, /no longer available/],
+])("a %s research source never opens a cached quote as the original", async (label, response, message) => {
+  authenticated();
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: folioFixtures }).mockResolvedValueOnce(response);
+  render(<App />);
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  expect(await within(sources).findByText(message)).toBeVisible();
+  expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
+});
+
+test("a failed verification can be retried and does not show a cached original", async () => {
+  authenticated();
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockRejectedValueOnce(new Error("synthetic temporary failure"))
+    .mockResolvedValueOnce({ userNotes: folioFixtures });
+  render(<App />);
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  expect(await within(sources).findByRole("alert")).toHaveTextContent("Try opening it again");
+  expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
+  fireEvent.click(within(sources).getByRole("button", { name: "Retry opening source" }));
+  expect(await screen.findByText("Original saved note")).toBeVisible();
+});
+
+test.each([
+  { status: "anonymous", isLoggedIn: false, username: "" },
+  { status: "authenticated", isLoggedIn: true, username: "Synthetic owner", sessionVersion: 2 },
+])("research clears and discards a late verification at a session boundary ($status)", async replacement => {
+  authenticated();
+  const refresh = deferred();
+  getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockReturnValueOnce(refresh.promise).mockResolvedValue({ userNotes: [] });
+  const { rerender } = render(<App />);
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  const signal = getAllUserNotes.mock.calls[1][0];
+  useAuth.mockReturnValue(replacement);
+  rerender(<App />);
+  expect(signal.aborted).toBe(true);
+  await act(async () => refresh.resolve({ userNotes: folioFixtures }));
+  if (replacement.isLoggedIn) {
+    await screen.findByText(/No notes yet/);
+    fireEvent.click(screen.getByRole("button", { name: "Research" }));
+    expect(screen.getByText("Pin passages you want to compare.")).toBeVisible();
+  }
+  expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
+  expect(screen.queryByText("Interview record")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Remove pin" })).not.toBeInTheDocument();
+});
+
+test("replacing a search cancels an in-flight source open and ignores its late response", async () => {
+  authenticated();
+  const refresh = deferred();
+  getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockReturnValueOnce(refresh.promise);
+  render(<App />);
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  const signal = getAllUserNotes.mock.calls[1][0];
+  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "satellites" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  expect(signal.aborted).toBe(true);
+  await act(async () => refresh.resolve({ userNotes: folioFixtures }));
+  expect(within(sources).getByText(/No passages shared/)).toBeVisible();
+  expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
+});
+
+test("research source refresh cannot introduce an unrelated ID into an already mounted notebook", async () => {
+  authenticated();
+  getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockResolvedValueOnce({ userNotes: [...folioFixtures, { _id: "unseen", title: "Unseen source", content: "pilot" }] });
+  render(<App />);
+  await traceInterview();
+  fireEvent.click(screen.getByRole("button", { name: "Refresh research sources" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh research sources" })).toBeEnabled());
+  expect(screen.queryByRole("checkbox", { name: "Unseen source" })).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Interview record" })).toBeChecked();
+});
+
+test("a 401 verification rechecks auth and hides source text and titles", async () => {
+  const refreshAuth = vi.fn();
+  useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Synthetic owner", refreshAuth });
+  getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockRejectedValueOnce({ response: { status: 401 } });
+  render(<App />);
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  await waitFor(() => expect(refreshAuth).toHaveBeenCalledTimes(1));
+  expect(within(sources).queryByRole("heading", { name: "Interview record" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: "Other source" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
+});
+
+test("a disjoint library pauses research without touching a dirty Notes draft", async () => {
+  const refreshAuth = vi.fn();
+  useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Synthetic owner", refreshAuth });
+  getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
+    .mockResolvedValueOnce({ userNotes: [{ _id: "replacement", title: "Replacement source", content: "pilot" }] });
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Unsaved launch draft" } });
+  fireEvent.change(screen.getByLabelText("Content"), { target: { value: "Keep my research notes." } });
+  const sources = await traceInterview();
+  fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
+  fireEvent.change(screen.getByLabelText("Private draft · this session only"), { target: { value: "My prior conclusion" } });
+  fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("before reloading the page");
+  expect(screen.queryByRole("region", { name: "Sources" })).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue("My prior conclusion")).not.toBeInTheDocument();
+  expect(screen.queryByText("Replacement source")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Return to Notes" }));
+  expect(screen.getByLabelText("Title")).toHaveValue("Unsaved launch draft");
+  expect(screen.getByLabelText("Content")).toHaveValue("Keep my research notes.");
+  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Research is paused");
+  expect(screen.queryByRole("button", { name: "Remove pin" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Refresh research sources" })).not.toBeInTheDocument();
+  expect(refreshAuth).not.toHaveBeenCalled();
+  expect(createNote).not.toHaveBeenCalled();
+  expect(updateUserNote).not.toHaveBeenCalled();
+  expect(deleteUserNote).not.toHaveBeenCalled();
+  expect(getAllUserNotes).toHaveBeenCalledTimes(2);
 });
