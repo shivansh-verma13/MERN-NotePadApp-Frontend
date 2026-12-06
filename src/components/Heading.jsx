@@ -1,91 +1,31 @@
-import React from "react";
 import AssignmentIcon from "@mui/icons-material/Assignment";
-import { Avatar, Button } from "@mui/material";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 
-function Heading() {
+export default function Heading({ view, onNavigate, researchEnabled }) {
   const auth = useAuth();
-  const navigate = useNavigate();
 
-  // const capitalizeFirstLetter = (str) => {
-  //   return str[0].toUpperCase() + str.slice(1);
-  // };
-
-  const handleLogout = async () => {
+  async function handleLogout() {
     try {
-      toast.loading("Logging Out User...", { id: "logout" });
-      await auth?.logout();
-      toast.success("Logged Out User Successfully", { id: "logout" });
-    } catch (error) {
-      console.log(error.message);
-      toast.error("Logging Out User Failed", { id: "logout" });
+      toast.loading("Signing out…", { id: "logout" });
+      await auth.logout();
+      toast.success("Signed out", { id: "logout" });
+    } catch {
+      toast.error("Unable to sign out. Try again.", { id: "logout" });
     }
-  };
+  }
 
   return (
-    <header
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <h1 style={{ flexGrow: 1 }}>
-        <AssignmentIcon
-          onClick={() => navigate("/")}
-          sx={{ cursor: "pointer" }}
-        />
-        Note.
-      </h1>
-      {auth?.isLoggedIn && auth?.username.length > 0 ? (
-        <div
-          style={{
-            backgroundColor: "#da3d3d",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            margin: "auto 20px",
-            borderRadius: 35,
-            fontWeight: "bold",
-            boxShadow: "0.5px 0.5px 10px #000",
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#e7b10a",
-              padding: "12px 12px",
-              borderTopLeftRadius: 35,
-              borderBottomLeftRadius: 35,
-              fontWeight: "bold",
-              fontFamily: "Lilita One, cursive",
-            }}
-          >
-            {/* {capitalizeFirstLetter(auth?.username[0])} */}
-            <AssignmentIcon />
-          </div>
-          <Button
-            onClick={handleLogout}
-            sx={{
-              color: "#000",
-              fontFamily: "Lilita One, cursive",
-              // letterSpacing: 1,
-              fontWeight: "800",
-              fontSize: "1.2rem",
-              paddingLeft: 2,
-            }}
-          >
-            LOGOUT
-          </Button>
-        </div>
-      ) : (
-        <>
-          <Avatar sx={{ bgcolor: "#80BCBD", mr: 2 }}></Avatar>
-        </>
-      )}
+    <header className="folio-header">
+      <Link to="/" className="folio-brand"><AssignmentIcon aria-hidden="true" /> Note.</Link>
+      {researchEnabled && <nav aria-label="Workspace">
+        <button type="button" aria-current={view === "notes" ? "page" : undefined}
+          onClick={() => onNavigate("notes")}>Notes</button>
+        <button type="button" aria-current={view === "research" ? "page" : undefined}
+          onClick={() => onNavigate("research")}>Research</button>
+      </nav>}
+      {auth?.isLoggedIn && <button className="folio-logout" type="button" onClick={handleLogout}>LOGOUT</button>}
     </header>
   );
 }
-
-export default Heading;

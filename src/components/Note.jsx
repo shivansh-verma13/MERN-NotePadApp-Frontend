@@ -44,6 +44,9 @@ function Note(notes) {
       <li className="note">
         <h2 className="title">{notes.listItem.title}</h2>
         <p className="content">{notes.listItem.content}</p>
+        {notes.onTrace && <button type="button" className="note-trace"
+          aria-label={"Trace an idea from " + notes.listItem.title}
+          onClick={() => notes.onTrace(notes.listItem._id)}>Trace an idea</button>}
         <Zoom in={true}>
           <button
             className="editbtn"

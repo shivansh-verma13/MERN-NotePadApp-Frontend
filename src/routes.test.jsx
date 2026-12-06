@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { routes } from "./routes";
@@ -42,6 +42,7 @@ test("anonymous deep links replace the protected history entry with auth", async
   open("/notes");
   expect(await screen.findByRole("form", { name: "Create account" })).toBeVisible();
   expect(router.state.location.pathname).toBe("/auth");
+  expect(screen.queryByRole("button", { name: "LOGOUT" })).not.toBeInTheDocument();
   expect(router.state.historyAction).toBe("REPLACE");
   expect(getAllUserNotes).not.toHaveBeenCalled();
 });
@@ -93,3 +94,44 @@ test.each(["/", "/unknown/nested/path"])("public route %s retains the landing fa
   expect(screen.getByRole("banner")).toBeVisible();
   expect(getAllUserNotes).not.toHaveBeenCalled();
 });
+
+test("storage events invalidate an open research session before a same-name owner is restored", async () => {
+  const original = { _id: "previous-private-note", revision: 1, title: "Previous owner notes", content: "Previous owner’s interview notes on the pilot." };
+  const current = { _id: "new-private-note", revision: 1, title: "New owner notes", content: "New owner’s work log." };
+  let resolveVerification;
+  let restoreSecond;
+  checkAuth.mockResolvedValueOnce({ name: "Synthetic Owner" }).mockReturnValueOnce(new Promise(resolve => { restoreSecond = resolve; }));
+  let switchedOwner = false;
+  getAllUserNotes.mockImplementation(signal => {
+    if (signal) return new Promise(resolve => { resolveVerification = resolve; });
+    return Promise.resolve({ userNotes: [switchedOwner ? current : original] });
+  });
+  open("/notes");
+  await waitFor(() => expect(getAllUserNotes).toHaveBeenCalled(), { timeout: 5000 });
+  fireEvent.click(await screen.findByRole("button", { name: "Research" }, { timeout: 5000 }));
+  fireEvent.click(screen.getByText("0 selected notes"));
+  fireEvent.click(screen.getByRole("checkbox", { name: original.title }));
+  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "pilot" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pin quote" }));
+  fireEvent.click(within(screen.getByRole("region", { name: "Sources" })).getByRole("button", { name: "Open original" }));
+  const [signal] = getAllUserNotes.mock.calls.find(([signal]) => signal);
+  switchedOwner = true;
+  act(() => {
+    const key = "notes.session-epoch";
+    const newValue = "synthetic-other-tab-epoch";
+    window.localStorage.setItem(key, newValue);
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
+  expect(signal.aborted).toBe(true);
+  expect(screen.queryByText(original.title)).not.toBeInTheDocument();
+  await act(async () => {
+    resolveVerification({ userNotes: [original] });
+    restoreSecond({ name: "Synthetic Owner" });
+  });
+  expect(await screen.findByRole("heading", { name: current.title })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  expect(screen.queryByText(original.title)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Remove pin" })).not.toBeInTheDocument();
+}, 15_000);
