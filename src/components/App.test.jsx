@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("../helpers/api-communicators", () => ({ getAllUserNotes: vi.fn(), createNote: vi.fn(), deleteUserNote: vi.fn(), updateUserNote: vi.fn() }));
+vi.mock("../helpers/api-communicators", () => ({ getAllUserNotes: vi.fn(), getResearchCapability: vi.fn(), createNote: vi.fn(), deleteUserNote: vi.fn(), updateUserNote: vi.fn() }));
 vi.mock("./Heading", () => ({
   default: ({ onNavigate, researchEnabled }) => researchEnabled && <>
     <button type="button" onClick={() => onNavigate("notes")}>Notes</button>

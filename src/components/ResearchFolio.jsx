@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAllUserNotes } from "../helpers/api-communicators";
 import { anchorKey, findEvidence, paragraphs, sourceStatus } from "../helpers/evidence";
+import ResearchConsent from "./ResearchConsent";
 import "./ResearchFolio.css";
 
 const unavailableMessages = {
@@ -176,6 +177,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
     currentStartingNote.revision === startingSnapshot.note.revision ? startingSnapshot.quote : "";
   const verified = sourceView && statusFor(sourceView.anchor) === "current" ? sourceView : null;
   const visiblePinKeys = new Set(pins.map(anchorKey));
+  const researchPins = pins.filter(pin => selectedIds.includes(pin.noteId) && statusFor(pin) === "current");
 
   return (
     <main className="research-folio" aria-labelledby="folio-heading">
@@ -204,7 +206,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
         <button type="button" className="folio-link" disabled={Boolean(pending)} onClick={() => readSources()}>
           {pending === "refresh" ? "Refreshing sources…" : "Refresh research sources"}
         </button>
-        <span className="folio-status">AI answers are unavailable. Keyword search stays in this browser.</span>
+
       </div>
       {refreshError && <p role="alert">{refreshError}</p>}
       <div className="folio-grid">
@@ -297,6 +299,9 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
               <button className="folio-link" type="button" onClick={() => togglePin(anchor)}>Remove pin</button>
             </li>;
           })}</ul>
+          {active && <ResearchConsent question={query.trim()} pins={researchPins} recheckSession={recheckSession}
+            contextKey={JSON.stringify([query, sourceId, selectedIds, researchPins.map(anchorKey)])}
+            sourceAction={anchor => sourceAction(anchor, statusFor(anchor))} />}
         </section>
       </div>
     </main>

@@ -71,3 +71,12 @@ export const updateUserNote = async (content, noteID, expectedRevision) => {
   const data = await res.data;
   return data;
 };
+
+export const getResearchCapability = async signal =>
+  (await api.get("/research/capabilities", { signal })).data;
+
+export const previewResearch = async ({ question, selections }, signal) =>
+  (await api.post("/research/preview", { question, selections }, { signal })).data;
+
+export const confirmResearch = async (previewId, signal) =>
+  (await api.post("/research/confirm", { previewId, explicitConsent: true }, { signal })).data;

@@ -8,7 +8,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { checkAuth, getAllUserNotes, userLogin, userLogout } from "./helpers/api-communicators";
 
 vi.mock("./helpers/api-communicators", () => ({
-  checkAuth: vi.fn(), getAllUserNotes: vi.fn(),
+  checkAuth: vi.fn(), getAllUserNotes: vi.fn(), getResearchCapability: vi.fn(),
   userLogin: vi.fn(), userLogout: vi.fn(), userSignUp: vi.fn(),
 }));
 vi.mock("react-hot-toast", () => ({ default: { loading: vi.fn(), success: vi.fn(), error: vi.fn() } }));
