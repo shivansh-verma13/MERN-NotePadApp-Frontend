@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { getResearchCapability, previewResearch, confirmResearch } from "../helpers/api-communicators";
 import { anchorKey } from "../helpers/evidence";
 
@@ -81,8 +82,11 @@ export default function ResearchConsent({ question, pins, contextKey, recheckSes
 
   if (!available) return <p className="folio-status">AI answers are unavailable. Keyword search stays in this browser.</p>;
 
-  return <ConsentFlow key={contextKey} question={question} pins={pins}
-    recheckSession={recheckSession} sourceAction={sourceAction} />;
+  return <details className="folio-consent">
+    <summary>Synthetic answer preview<ExpandMoreIcon /></summary>
+    <ConsentFlow key={contextKey} question={question} pins={pins}
+      recheckSession={recheckSession} sourceAction={sourceAction} />
+  </details>;
 }
 
 function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
@@ -180,10 +184,9 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
     }
   }
 
-  return <section className="folio-consent" aria-labelledby="folio-consent-heading">
-    <h3 id="folio-consent-heading">Synthetic answer preview</h3>
+  return <div className="folio-consent-body">
     <p>Tests with fictional notes only. Choose up to five pinned passages for your question.</p>
-    {!question && <p>Enter a question above.</p>}
+    {!question && <p>Enter a question in the search field.</p>}
     {!pins.length && <p>Pin a passage from a selected note to include it.</p>}
     {pins.length > 0 && <fieldset>
       <legend>Passages to include</legend>
@@ -243,5 +246,5 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
     {(preview || result || pending) && <button type="button" className="folio-link" onClick={cancel}>
       {result ? "Clear synthetic result" : "Cancel synthetic answer"}
     </button>}
-  </section>;
+  </div>;
 }

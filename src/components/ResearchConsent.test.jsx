@@ -29,12 +29,14 @@ function openFolio(props = {}) {
 }
 
 async function selectPassage() {
-  await screen.findByRole("heading", { name: "Synthetic answer preview" });
+  const disclosure = await screen.findByText("Synthetic answer preview");
+  expect(disclosure.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
   fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
   fireEvent.click(screen.getByRole("button", { name: "Pin quote" }));
+  fireEvent.click(disclosure);
   const choices = screen.getByRole("group", { name: "Passages to include" });
   fireEvent.click(within(choices).getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Review fixture preview" }));
@@ -125,7 +127,7 @@ test("leaving the Folio aborts confirmation and never restores the preview or re
   expect(signal.aborted).toBe(true);
   await act(async () => resolve({ data: { status: "abstained", synthetic: true, items: [], omitted: 0 } }));
   rerender(<ResearchFolio {...props} active />);
-  await screen.findByRole("heading", { name: "Synthetic answer preview" });
+  await screen.findByText("Synthetic answer preview");
   expect(screen.queryByRole("heading", { name: "Synthetic result" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Run synthetic answer" })).toBeNull();
 });

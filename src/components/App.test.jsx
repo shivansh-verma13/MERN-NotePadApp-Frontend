@@ -518,8 +518,34 @@ test("research source refresh cannot introduce an unrelated ID into an already m
   await traceInterview();
   fireEvent.click(screen.getByRole("button", { name: "Refresh research sources" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Refresh research sources" })).toBeEnabled());
+  fireEvent.click(screen.getByText("1 selected note", { selector: "summary" }));
   expect(screen.queryByRole("checkbox", { name: "Unseen source" })).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: "Interview record" })).toBeChecked();
+});
+
+test("the submitted question titles the folio and an evidence citation focuses its source", async () => {
+  authenticated();
+  getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Trace an idea from Launch outline" }));
+  expect(screen.getByRole("heading", { name: "Research Folio", level: 1 })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Select notes" }));
+  expect(screen.getByText("0 selected notes", { selector: "summary" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Interview record" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Staffing" }));
+  const questionInput = screen.getByLabelText("Question or keywords");
+  fireEvent.change(questionInput, { target: { value: "Did we commit to launching the pilot?" } });
+  fireEvent.submit(screen.getByRole("form", { name: "Find evidence" }));
+  const title = screen.getByRole("heading", { name: questionInput.value, level: 1 });
+  expect(title).toHaveFocus();
+  fireEvent.change(questionInput, { target: { value: "Where is staffing listed?" } });
+  expect(title).toHaveTextContent("Did we commit to launching the pilot?");
+
+  const evidence = screen.getByRole("region", { name: "2 passages found by keyword" });
+  fireEvent.click(within(evidence).getByRole("link", { name: /Source \d: Interview record/ }));
+  expect(screen.getByRole("heading", { name: "Interview record" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Write conclusion" }));
+  expect(screen.getByLabelText("Private draft · this session only")).toHaveFocus();
 });
 
 test("a 401 verification rechecks auth and hides source text and titles", async () => {

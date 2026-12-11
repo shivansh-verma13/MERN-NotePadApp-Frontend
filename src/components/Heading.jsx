@@ -1,4 +1,5 @@
-import AssignmentIcon from "@mui/icons-material/Assignment";
+import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
+import LogoutIcon from "@mui/icons-material/Logout";
 import { useAuth } from "../context/AuthContext";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -18,14 +19,15 @@ export default function Heading({ view, onNavigate, researchEnabled }) {
 
   return (
     <header className="folio-header">
-      <Link to="/" className="folio-brand"><AssignmentIcon aria-hidden="true" /> Note.</Link>
+      <Link to="/" className="folio-brand"><AssignmentOutlinedIcon /> Note.</Link>
       {researchEnabled && <nav aria-label="Workspace">
         <button type="button" aria-current={view === "notes" ? "page" : undefined}
           onClick={() => onNavigate("notes")}>Notes</button>
         <button type="button" aria-current={view === "research" ? "page" : undefined}
           onClick={() => onNavigate("research")}>Research</button>
       </nav>}
-      {auth?.isLoggedIn && <button className="folio-logout" type="button" onClick={handleLogout}>LOGOUT</button>}
+      {auth?.isLoggedIn && <button className="folio-logout" type="button" aria-label="LOGOUT" title="Sign out"
+        onClick={handleLogout}><LogoutIcon /></button>}
     </header>
   );
 }
