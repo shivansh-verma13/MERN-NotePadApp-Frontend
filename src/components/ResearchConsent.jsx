@@ -224,12 +224,12 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
         onClick={() => run("confirm")}>{synthetic ? "Run demo" : "Send to Cloudflare"}</button>
     </div>}
     {result && <div>
-      <h3 ref={followupHeading} tabIndex={-1}>{synthetic ? "Demo answer" : "Lines from your notes"}</h3>
+      <h3 ref={followupHeading} tabIndex={-1}>{synthetic ? "Demo answer" : "AI-suggested lines from your notes"}</h3>
       {result.status === "abstained" && <p>{synthetic ? "The demo found too little support for an answer." : "AI couldn’t find a line to answer your question."}</p>}
       {result.omitted > 0 && <p>Left out {result.omitted} {result.omitted === 1 ? "item" : "items"} with too little support.</p>}
       {result.items.map((item, index) => <article key={index}>
         {item.kind === "contradiction" && <h4>Unresolved contradiction</h4>}
-        {item.support === "qualified" && <p className="folio-status">Partly supported</p>}
+        {synthetic && item.support === "qualified" && <p className="folio-status">Partly supported</p>}
         {item.accounts.map((account, accountIndex) => <div key={accountIndex}>
           {synthetic && <p>{account.text}</p>}
           <ul>{account.citations.map((citation, citationIndex) => {

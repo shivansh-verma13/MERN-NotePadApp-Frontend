@@ -151,6 +151,6 @@ test("live research shows the Cloudflare destination and sends only after consen
   expect(api.post).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("checkbox", { name: /Allow Cloudflare/ }));
   fireEvent.click(send);
-  expect(await screen.findByRole("heading", { name: "Lines from your notes" })).toHaveFocus();
+  expect(await screen.findByRole("heading", { name: "AI-suggested lines from your notes" })).toHaveFocus();
   expect(api.post).toHaveBeenNthCalledWith(2, "/research/confirm", { previewId, explicitConsent: true }, { signal: expect.any(AbortSignal) });
 });
