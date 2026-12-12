@@ -1,22 +1,24 @@
 import { vi } from "vitest";
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import "@testing-library/jest-dom/vitest";
 import SignUp from "./SignUp";
 import { useAuth } from "../context/AuthContext";
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("./Heading", () => ({ default: () => null }));
-vi.mock("./Footer", () => ({ default: () => null }));
 const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));
-vi.mock("react-hot-toast", () => ({ default: { loading: vi.fn(), success: vi.fn(), error: vi.fn() } }));
+vi.mock("react-router-dom", async importOriginal => ({ ...(await importOriginal()), useNavigate: () => mockNavigate }));
 afterEach(() => vi.clearAllMocks());
+
+function show(path = "/auth") {
+  return render(<MemoryRouter initialEntries={[path]}><SignUp /></MemoryRouter>);
+}
 
 test("registration explains a username conflict, retains fields and allows a corrected retry", async () => {
   const register = vi.fn().mockRejectedValueOnce({ response: { status: 409, data: { message: "private DB details" } } }).mockResolvedValueOnce(undefined);
   useAuth.mockReturnValue({ register, isLoggedIn: false, username: "" });
-  render(<SignUp />);
+  const view = show();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Synthetic Owner" } });
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
@@ -29,15 +31,17 @@ test("registration explains a username conflict, retains fields and allows a cor
   expect(mockNavigate).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic-new" } });
   fireEvent.submit(screen.getByRole("form", { name: "Create account" }));
-  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/notes"));
-  expect(register).toHaveBeenLastCalledWith("Synthetic Owner", "synthetic-new", "test password");
+  await waitFor(() => expect(register).toHaveBeenLastCalledWith("Synthetic Owner", "synthetic-new", "test password"));
+  useAuth.mockReturnValue({ isLoggedIn: true, username: "Synthetic Owner" });
+  view.rerender(<MemoryRouter><SignUp /></MemoryRouter>);
+  expect(mockNavigate).toHaveBeenCalledWith("/notes", { replace: true });
 });
 
 test.each(["register", "login"])("%s explains throttling and preserves the draft", async mode => {
   const fail = vi.fn().mockRejectedValue({ response: { status: 429, headers: { "retry-after": "60" } } });
   useAuth.mockReturnValue({ register: fail, login: fail, isLoggedIn: false, username: "" });
-  render(<SignUp />);
-  if (mode === "login") fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+  show();
+  if (mode === "login") fireEvent.click(screen.getByRole("button", { name: "Log in" }));
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
   fireEvent.submit(screen.getByRole("form"));
@@ -51,18 +55,18 @@ test("registration blocks duplicate submits and retains fields after a failure",
   let reject;
   const register = vi.fn(() => new Promise((_resolve, fail) => { reject = fail; }));
   useAuth.mockReturnValue({ register, isLoggedIn: false, username: "" });
-  render(<SignUp />);
+  show();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Synthetic Owner" } });
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
   const form = screen.getByRole("form", { name: "Create account" });
   fireEvent.submit(form); fireEvent.submit(form);
   expect(register).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("button", { name: "Please wait…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Creating account…" })).toBeDisabled();
   reject(new Error("offline"));
   expect(await screen.findByRole("alert")).toHaveTextContent("try again");
   expect(screen.getByLabelText("Username")).toHaveValue("synthetic");
-  expect(screen.getByRole("button", { name: "Sign Up" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 
@@ -74,8 +78,8 @@ test.each(["register", "login" ])("%s distinguishes unavailable service from inv
   ]) {
     const fail = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(undefined);
     useAuth.mockReturnValue({ register: fail, login: fail, isLoggedIn: false, username: "" });
-    const view = render(<SignUp />);
-    if (mode === "login") fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+    const view = show();
+    if (mode === "login") fireEvent.click(screen.getByRole("button", { name: "Log in" }));
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
     fireEvent.submit(screen.getByRole("form"));
@@ -87,7 +91,7 @@ test.each(["register", "login" ])("%s distinguishes unavailable service from inv
     expect(screen.getByLabelText("Username")).toHaveValue("synthetic");
     expect(screen.getByLabelText("Password")).toHaveValue("test password");
     expect(fail).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: mode === "login" ? "Log In" : "Sign Up" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: mode === "login" ? "Log in" : "Create account" })).toBeEnabled();
     fireEvent.submit(screen.getByRole("form"));
     await waitFor(() => expect(fail).toHaveBeenCalledTimes(2));
     view.unmount();
@@ -96,20 +100,36 @@ test.each(["register", "login" ])("%s distinguishes unavailable service from inv
 
 test("invalid login keeps credential correction guidance", async () => {
   useAuth.mockReturnValue({ login: vi.fn().mockRejectedValue({ response: { status: 401 } }), isLoggedIn: false, username: "" });
-  render(<SignUp />);
-  fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
   fireEvent.submit(screen.getByRole("form"));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Check your details");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check your username and password");
 });
 
 test("successful login navigates to notes", async () => {
   const login = vi.fn().mockResolvedValue(undefined);
   useAuth.mockReturnValue({ login, isLoggedIn: false, username: "" });
-  render(<SignUp />);
-  fireEvent.click(screen.getByRole("button", { name: /Already Registered/ }));
+  const view = show("/auth?mode=login");
+  expect(screen.getByRole("heading", { name: "Log in" })).toBeVisible();
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "synthetic" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test password" } });
   fireEvent.submit(screen.getByRole("form", { name: "Log in" }));
-  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/notes"));
-  expect(login).toHaveBeenCalledWith("synthetic", "test password");
+  await waitFor(() => expect(login).toHaveBeenCalledWith("synthetic", "test password"));
+  useAuth.mockReturnValue({ isLoggedIn: true, username: "Synthetic Owner" });
+  view.rerender(<MemoryRouter><SignUp /></MemoryRouter>);
+  expect(mockNavigate).toHaveBeenCalledWith("/notes", { replace: true });
+});
+
+test("visible labels and autofill hints match both account forms", () => {
+  useAuth.mockReturnValue({ isLoggedIn: false });
+  show();
+  expect(screen.getByLabelText("Name")).toHaveAttribute("autocomplete", "name");
+  expect(screen.getByLabelText("Username")).toHaveAttribute("autocomplete", "username");
+  expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  expect(screen.getByRole("heading", { name: "Log in" })).toHaveFocus();
+  expect(screen.queryByLabelText("Name", { exact: true })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(screen.getByLabelText("Name")).toBeVisible();
 });

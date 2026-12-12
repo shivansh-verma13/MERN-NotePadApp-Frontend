@@ -1,48 +1,114 @@
-import React, { useEffect, useRef, useState } from "react";
-import Footer from "./Footer";
-import Heading from "./Heading";
-import Note from "./Note";
-import AddNote from "./AddNote";
+import { useEffect, useRef, useState } from "react";
+import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
+import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import SearchIcon from "@mui/icons-material/Search";
+import Dialog from "@mui/material/Dialog";
+import DialogTitle from "@mui/material/DialogTitle";
+import DialogContent from "@mui/material/DialogContent";
+import DialogActions from "@mui/material/DialogActions";
+import { useBlocker, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Avatar } from "@mui/material";
-import { useNavigate } from "react-router-dom";
-import toast from "react-hot-toast";
-import {
-  createNote,
-  deleteUserNote,
-  getAllUserNotes,
-  updateUserNote,
-} from "../helpers/api-communicators";
+import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
+import NoteEditor from "./NoteEditor";
+import ResearchFolio from "./ResearchFolio";
+import "./BrightNotebook.css";
+
+const researchEnabled = process.env.REACT_APP_RESEARCH_FOLIO !== "off";
+const blankNote = { title: "", content: "" };
+
+function startDraft(note = blankNote) {
+  return {
+    noteId: note._id ?? null,
+    title: note.title,
+    content: note.content,
+    revision: note.revision ?? 0,
+    base: note,
+  };
+}
+
+function readLibrary(notes) {
+  if (!Array.isArray(notes) || notes.some(note =>
+    typeof note?._id !== "string" || typeof note.title !== "string" || typeof note.content !== "string"
+  )) throw new Error("Invalid notes response.");
+  return notes;
+}
 
 function App() {
-  const [listItems, setListItem] = useState([]);
+  const auth = useAuth();
+  return <NotesWorkspace key={JSON.stringify([auth?.isLoggedIn, auth?.sessionVersion, auth?.username])} auth={auth} />;
+}
+
+function NotesWorkspace({ auth }) {
+  const [view, setView] = useState("notes");
+  const [mobileEditor, setMobileEditor] = useState(false);
+  const [traceNote, setTraceNote] = useState(null);
+  const [researchPaused, setResearchPaused] = useState(false);
+  const [listItems, setListItems] = useState([]);
   const [query, setQuery] = useState("");
   const [notesStatus, setNotesStatus] = useState("loading");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [draft, setDraft] = useState(null);
   const [mutation, setMutation] = useState("");
-  const [mutationError, setMutationError] = useState("");
+  const [editorError, setEditorError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [createUncertain, setCreateUncertain] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [comparison, setComparison] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
+  const [logoutStatus, setLogoutStatus] = useState("");
+  const [focusRequest, setFocusRequest] = useState(null);
   const pendingMutation = useRef(null);
+  const comparisonRequest = useRef(null);
+  const createAttempt = useRef(null);
   const session = useRef(null);
-  const auth = useAuth();
+  const searchInput = useRef(null);
+  const libraryHeading = useRef(null);
+  const editorTitle = useRef(null);
+  const editorBody = useRef(null);
   const navigate = useNavigate();
+  const dirty = draft && ((!draft.noteId && draft.title !== draft.base.title) ||
+    draft.content !== draft.base.content || conflict || createUncertain);
+  const blocked = useBlocker(Boolean(dirty || mutation) && auth?.isLoggedIn === true);
   const search = query.trim().toLowerCase();
   const visibleNotes = listItems.filter(note =>
     note.title.toLowerCase().includes(search) || note.content.toLowerCase().includes(search)
   );
 
+  useEffect(() => {
+    if (!dirty && !mutation) return;
+    const warn = event => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, mutation]);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target = { search: searchInput, library: libraryHeading, title: editorTitle, body: editorBody }[focusRequest.target];
+    target?.current?.focus();
+  }, [focusRequest]);
+
+  function focus(target) {
+    setFocusRequest({ target });
+  }
+
   async function mutate(label, request, responseKey) {
-    // A ref closes the same-event gap before disabled controls render.
+    // A ref also guards calls made before the disabled controls render.
     if (!session.current) throw new Error("Session changed.");
     if (pendingMutation.current) throw new Error("Wait for the current note change to finish.");
     const operation = { session: session.current };
     pendingMutation.current = operation;
     setMutation(label);
-    setMutationError("");
     try {
       const response = await request();
       if (session.current !== operation.session) throw new Error("Session changed.");
-      setListItem(response[responseKey]);
-      return response;
+      const notes = readLibrary(response[responseKey]);
+      setListItems(notes);
+      return notes;
     } finally {
       if (pendingMutation.current === operation) {
         pendingMutation.current = null;
@@ -51,142 +117,330 @@ function App() {
     }
   }
 
-  function saveNote(title, content, createKey) {
-    return mutate("Saving note…", () => createNote(title, content, createKey), "notes");
+  function selectDraft(note, openOnMobile = true) {
+    comparisonRequest.current?.abort();
+    comparisonRequest.current = null;
+    createAttempt.current = null;
+    setDraft(note ? startDraft(note) : null);
+    setMobileEditor(openOnMobile);
+    setSaved(false);
+    setCreateUncertain(false);
+    setConflict(false);
+    setComparison(null);
+    setEditorError("");
+    setDeleteError("");
   }
 
-  async function loadLatestNote(noteID, signal) {
-    const requestSession = session.current;
-    if (!requestSession || pendingMutation.current) throw new Error("Wait for the current change.");
-    const response = await getAllUserNotes(signal);
-    if (signal.aborted || session.current !== requestSession) throw new Error("Session changed.");
-    if (!Array.isArray(response.userNotes)) throw new Error("Invalid notes response.");
-    const note = response.userNotes.find(item => item?._id === noteID);
-    if (!note) return null;
-    const revision = note.revision ?? 0;
-    if (typeof note.title !== "string" || typeof note.content !== "string" ||
-        !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER) {
-      throw new Error("Invalid note response.");
+  function switchDraft(action) {
+    if (pendingMutation.current || logoutStatus === "pending") return;
+    if (dirty) {
+      setConfirmation({
+        title: "Discard unsaved changes?",
+        message: createUncertain
+          ? "This save may already have gone through. If you leave this draft, reload your notes to check."
+          : "Changes to this note will be lost.",
+        actionLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        action,
+      });
+    } else action();
+  }
+
+  function openNote(note) {
+    if (draft?.noteId === note._id) {
+      setMobileEditor(true);
+      focus("title");
+      return;
     }
-    // A comparison read must never replace the library or unmount an unsaved draft.
-    return { title: note.title, content: note.content, revision };
+    switchDraft(() => {
+      selectDraft(note);
+      focus("title");
+    });
   }
 
-  async function deleteItem(noteID, expectedRevision) {
+  function backToNotes() {
+    switchDraft(() => {
+      selectDraft(listItems.find(note => note._id === draft?.noteId) ?? listItems[0], false);
+      focus("search");
+    });
+  }
+
+  function openNotesView() {
+    setView("notes");
+    focus(mobileEditor && draft ? "title" : "library");
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!draft || pendingMutation.current || conflict || !dirty || logoutStatus === "pending") return;
+    if (!draft.title.trim() || !draft.content.trim()) {
+      setEditorError(!draft.title.trim() ? "Add a title before saving." : "Write something before saving.");
+      focus(!draft.title.trim() ? "title" : "body");
+      return;
+    }
+    setEditorError("");
+    setDeleteError("");
     const requestSession = session.current;
     try {
-      toast.loading("Deleting a Note...", { id: "delete-note" });
-      await mutate("Deleting note…", () => deleteUserNote(noteID, expectedRevision), "userNotes");
-      toast.success("Deleted a Note Successfully", { id: "delete-note" });
+      let notes;
+      let savedNote;
+      if (draft.noteId) {
+        notes = await mutate("Saving note", () => updateUserNote(draft.content, draft.noteId, draft.revision), "notes");
+        savedNote = notes.find(note => note._id === draft.noteId);
+      } else {
+        createAttempt.current ??= { ...draft, key: Date.now() + "." + crypto.randomUUID() };
+        const attempt = createAttempt.current;
+        notes = await mutate("Saving note", () => createNote(attempt.title, attempt.content, attempt.key), "notes");
+        const existingIds = new Set(listItems.map(note => note._id));
+        const candidates = notes.filter(note => !existingIds.has(note._id) && note.title === attempt.title.trim() && note.content === attempt.content);
+        // The older create response returns the library without naming the new ID.
+        // A replay returns today's library, not the original created ID.
+        // After a lost response, identical text cannot identify our saved note.
+        if (!createUncertain && candidates.length === 1) savedNote = candidates[0];
+      }
+      selectDraft(savedNote, Boolean(savedNote));
+      setSaved(true);
+      if (!savedNote) focus("search");
+      else if (!draft.noteId) focus("title");
+    } catch (failure) {
+      if (session.current !== requestSession) return;
+      const status = failure?.response?.status;
+      const code = failure?.response?.data?.code;
+      if (!draft.noteId) {
+        const unknown = createUncertain || !status || status === 408 || status >= 500 || code === "CREATE_RETRY_EXPIRED";
+        setCreateUncertain(unknown);
+        if (!unknown) createAttempt.current = null;
+        let message = "Couldn’t confirm the save. Your draft is still here. Try saving again.";
+        if (code === "CREATE_RETRY_EXPIRED") message = "This save is too old to retry. Check your notes before making another copy.";
+        else if (status === 401) message = "Your session expired. Copy your draft before logging in again.";
+        else if (status === 429) message = "Too many saves. Wait before trying again.";
+        else if (!unknown && status === 409) message = "Couldn’t add the note. Check whether your library has reached 200 notes.";
+        setEditorError(message);
+      } else if (code === "NOTE_CONFLICT" || status === 404) {
+        setConflict(true);
+        setComparison(null);
+        setEditorError("Your draft is still here. This note changed or was deleted. Compare the saved version before trying again.");
+      } else {
+        setEditorError("Couldn’t confirm the save. Your draft is still here. Try saving again.");
+      }
+    }
+  }
+
+  async function compareLatest() {
+    if (comparisonRequest.current || pendingMutation.current || !conflict) return;
+    const requestSession = session.current;
+    const controller = new AbortController();
+    comparisonRequest.current = controller;
+    setComparison({ status: "loading" });
+    try {
+      const { userNotes } = await getAllUserNotes(controller.signal);
+      if (controller.signal.aborted || session.current !== requestSession) return;
+      if (!Array.isArray(userNotes)) throw new Error("Invalid notes response.");
+      const note = userNotes.find(item => item?._id === draft.noteId);
+      const revision = note?.revision ?? 0;
+      if (note && (typeof note.title !== "string" || typeof note.content !== "string" ||
+        !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER)) {
+        throw new Error("Invalid note response.");
+      }
+      setComparison(note ? { status: "ready", note: { ...note, revision } } : { status: "missing" });
+    } catch {
+      if (!controller.signal.aborted && session.current === requestSession) setComparison({ status: "error" });
+    } finally {
+      if (comparisonRequest.current === controller) comparisonRequest.current = null;
+    }
+  }
+
+  function continueEditing() {
+    if (comparison?.status !== "ready" || pendingMutation.current) return;
+    const latest = comparison.note;
+    setDraft(previous => ({ ...previous, revision: latest.revision, base: latest }));
+    setConflict(false);
+    setEditorError("");
+    focus("body");
+  }
+
+  function confirmDelete() {
+    if (!draft?.noteId || pendingMutation.current) return;
+    setConfirmation({
+      title: "Delete this note?",
+      message: dirty ? "The note and its unsaved changes will be lost." : "This permanently deletes the note.",
+      actionLabel: "Delete note",
+      cancelLabel: "Keep note",
+      action: deleteNote,
+    });
+  }
+
+  async function deleteNote() {
+    const requestSession = session.current;
+    setDeleteError("");
+    try {
+      const notes = await mutate("Deleting note", () => deleteUserNote(draft.noteId, draft.revision), "userNotes");
+      selectDraft(notes[0], false);
+      focus("search");
     } catch (error) {
       if (session.current !== requestSession) return;
-      setMutationError(error?.response?.data?.code === "NOTE_CONFLICT" ? "This note changed in another session. It was not deleted. Copy any unsaved drafts, then reload the page to review the latest notes." : "The delete result could not be confirmed. Copy any unsaved drafts, then reload to check your notes before retrying.");
-      toast.error("Note Deletion Failed", { id: "delete-note" });
+      setDeleteError(error?.response?.data?.code === "NOTE_CONFLICT"
+        ? "This note changed. Delete didn’t go through. Copy any unsaved changes, then reload to see the latest note."
+        : "Couldn’t confirm the delete. Copy any unsaved changes, then reload and check your notes.");
     }
   }
 
-  async function updateNote(content, noteID, expectedRevision) {
+  async function logout() {
+    const requestSession = session.current;
+    setLogoutStatus("pending");
     try {
-      toast.loading("Updating the Note...", { id: "update-note" });
-      await mutate("Updating note…", () => updateUserNote(content, noteID, expectedRevision), "notes");
-      toast.success("Updated Note Successfully", { id: "update-note" });
-    } catch (error) {
-      toast.error("Failed to Update Note", { id: "update-note" });
-      throw error;
+      await auth.logout();
+    } catch {
+      if (session.current === requestSession) setLogoutStatus("error");
     }
   }
-
-  const capitalizeFirstLetter = (str) => {
-    return str && str.length > 0 ? str[0].toUpperCase() : "";
-  };
 
   useEffect(() => {
-    if (auth?.status === "anonymous") {
-      navigate("/auth", { replace: true });
-    }
+    if (auth?.status === "anonymous") navigate("/auth", { replace: true });
   }, [auth?.status, navigate]);
 
   useEffect(() => {
-    session.current = {};
-    pendingMutation.current = null;
-    setMutation("");
-    setListItem([]);
-    setMutationError("");
-    setQuery("");
-    setNotesStatus("loading");
     if (!auth?.isLoggedIn) return;
-    let active = true;
-    const getUserNotes = async () => {
+    const owner = {};
+    session.current = owner;
+    setNotesStatus("loading");
+    async function load() {
       try {
-        toast.loading("Loading User Note's...", { id: "notes" });
         const response = await getAllUserNotes();
-        if (!active) return;
-        setListItem(response.userNotes);
+        if (session.current !== owner) return;
+        const notes = readLibrary(response.userNotes);
+        setListItems(notes);
+        setDraft(notes[0] ? startDraft(notes[0]) : null);
         setNotesStatus("ready");
-        toast.success("Loaded User's Note Successfully", { id: "notes" });
-      } catch (error) {
-        if (!active) return;
-        setNotesStatus("error");
-        toast.error("Loading User Note Failed", { id: "notes" });
+      } catch {
+        if (session.current === owner) setNotesStatus("error");
       }
+    }
+    load();
+    return () => {
+      session.current = null;
+      pendingMutation.current = null;
+      comparisonRequest.current?.abort();
     };
-    getUserNotes();
-    return () => { active = false; session.current = null; pendingMutation.current = null; };
-  }, [auth?.isLoggedIn, auth?.username, loadAttempt]);
+  }, [auth?.isLoggedIn, loadAttempt]);
 
-  if (auth?.status === "error") return <main><p role="alert">Unable to check your session. Your notes have not been loaded.</p><button onClick={auth.refreshAuth}>Retry session check</button></main>;
-  if (!auth?.isLoggedIn) return <main><p role="status">Checking your session…</p></main>;
+  if (auth?.status === "error") return <main className="bright-screen bright-page-message"><p role="alert">Unable to check your session.</p><button type="button" className="bright-primary" onClick={auth.refreshAuth}>Retry session check</button></main>;
+  if (!auth?.isLoggedIn) return <main className="bright-screen bright-page-message"><p role="status">Checking your session…</p></main>;
+
+  const busy = Boolean(mutation) || logoutStatus === "pending";
+  const canResearch = researchEnabled && notesStatus === "ready";
+  const navDialog = blocked.state === "blocked" ? {
+    title: busy ? "Note change in progress" : "Discard unsaved changes?",
+    message: busy ? "Wait for the current change to finish." : "Changes to this note will be lost.",
+    actionLabel: busy ? undefined : "Discard changes",
+    cancelLabel: "Keep editing",
+    action: blocked.proceed,
+    close: blocked.reset,
+  } : null;
+  const prompt = navDialog ?? confirmation;
+  const closePrompt = () => navDialog ? navDialog.close() : setConfirmation(null);
 
   return (
-    <div className="notes-workspace">
-      <Heading />
-      <h1 className="note-heading">
-        <Avatar sx={{ mr: 2, bgcolor: "#80BCBD" }}>
-          {auth && auth?.username ? capitalizeFirstLetter(auth?.username) : ""}
-        </Avatar>{" "}
-        Welcome, {auth && auth?.username ? auth?.username : ""}
-      </h1>
-      {notesStatus === "ready" && <AddNote saveNote={saveNote} disabled={Boolean(mutation)} />}
-      {mutation && <p role="status" aria-live="polite">{mutation} Please wait before changing another note.</p>}
-      {mutationError && <p role="alert">{mutationError}</p>}
-      <section aria-labelledby="my-notes-heading" className="notes-library">
-        <h2 id="my-notes-heading" className="noteHeading">My Notes</h2>
-        {notesStatus === "loading" && <p role="status">Loading your notes…</p>}
-        {notesStatus === "error" && <div>
-          <p role="alert">Your notes could not be loaded. Please retry.</p>
-          <button type="button" onClick={() => setLoadAttempt(attempt => attempt + 1)}>Retry loading notes</button>
-        </div>}
-        {notesStatus === "ready" && <>
-          <div className="notes-search" role="search" aria-label="Search your notes">
-            <label htmlFor="notes-search">Search notes</label>
-            <div className="notes-search-controls">
-              <input id="notes-search" type="search" maxLength={200} value={query}
-                placeholder="Search titles and content" aria-describedby="notes-search-help"
-                onChange={event => setQuery(event.target.value)} />
-              <button type="button" disabled={!query} onClick={() => setQuery("")}>Clear search</button>
-            </div>
-            <p id="notes-search-help">Search only your loaded notes. Your search stays in this page.</p>
+    <div className={"bright-screen bright-workspace" + (view === "research" ? " bright-workspace--find" : mobileEditor ? " bright-workspace--editing" : "")}>
+      <aside className="bright-sidebar">
+        <div className="bright-brand"><AssignmentOutlinedIcon aria-hidden="true" />Note.</div>
+        <nav aria-label="Workspace">
+          <button type="button" aria-current={view === "notes" ? "page" : undefined} onClick={openNotesView}>
+            <AssignmentOutlinedIcon aria-hidden="true" />All notes
+          </button>
+          {canResearch && <button type="button" aria-current={view === "research" ? "page" : undefined} onClick={() => setView("research")}>
+            <SearchIcon aria-hidden="true" />Find in notes
+          </button>}
+        </nav>
+        <details className="bright-profile">
+          <summary aria-label={"Account for " + auth.username}>
+            <span className="bright-avatar" aria-hidden="true">{auth.username?.charAt(0).toUpperCase()}</span>
+            <span className="bright-profile-name">{auth.username}</span>
+            <ExpandMoreIcon aria-hidden="true" />
+          </summary>
+          <div className="bright-profile-options">
+            <button type="button" disabled={busy} onClick={() => switchDraft(logout)}>{logoutStatus === "pending" ? "Logging out…" : "Log out"}</button>
+            {logoutStatus === "error" && <p role="alert">Couldn’t log out. Try again.</p>}
           </div>
-          <p role="status" aria-live="polite" aria-atomic="true">{visibleNotes.length} of {listItems.length} notes shown</p>
-          {listItems.length === 0 ? <p>No notes yet. Save your first note above.</p> :
-            visibleNotes.length === 0 && <p>No notes match your search. Try another word or clear the search.</p>}
-        <ul className="noteContainer" aria-label="Your notes">
-          {visibleNotes.map((listItem) => {
-            return (
-              <Note
-                key={listItem._id}
-                listItem={listItem}
-                deleteItem={deleteItem}
-                updateNote={updateNote}
-                loadLatestNote={loadLatestNote}
-                disabled={Boolean(mutation)}
-              />
-            );
-          })}
-        </ul>
-        </>}
-      </section>
-      <Footer />
+        </details>
+      </aside>
+
+      <main className="bright-notes" hidden={view !== "notes"}>
+        <section className="bright-library" aria-labelledby="bright-library-heading">
+          <h1 id="bright-library-heading" className="bright-visually-hidden" tabIndex={-1} ref={libraryHeading}>All notes</h1>
+          {notesStatus === "loading" && <p className="bright-library-message" role="status">Loading your notes…</p>}
+          {notesStatus === "error" && <div className="bright-library-message">
+            <p role="alert">Your notes could not be loaded.</p>
+            <button className="bright-primary" type="button" onClick={() => setLoadAttempt(count => count + 1)}>Retry loading notes</button>
+          </div>}
+          {notesStatus === "ready" && <>
+            <div className="bright-search" role="search" aria-label="Search your notes">
+              <SearchIcon aria-hidden="true" />
+              <label htmlFor="notes-search" className="bright-visually-hidden">Search notes</label>
+              <input id="notes-search" type="search" maxLength={200} value={query} placeholder="Search notes"
+                ref={searchInput} onChange={event => setQuery(event.target.value)} />
+              {query && <button className="bright-icon" type="button" aria-label="Clear search" onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}><CloseIcon aria-hidden="true" /></button>}
+            </div>
+            <button type="button" className="bright-primary bright-new" disabled={busy} onClick={() => switchDraft(() => {
+              selectDraft(blankNote);
+              focus("title");
+            })}>New note</button>
+            <p className="bright-visually-hidden" role="status" aria-label="Notes shown">{visibleNotes.length} of {listItems.length} notes shown</p>
+            {!draft && saved && <p className="bright-library-message" role="status">Note saved.</p>}
+            {!listItems.length ? <p className="bright-library-message">No notes yet.</p>
+              : !visibleNotes.length && <p className="bright-library-message">No notes match. Try a different word.</p>}
+            <ul className="bright-list" aria-label="Your notes">
+              {visibleNotes.map(note => <li key={note._id}>
+                  <button type="button" className="bright-note-row" aria-labelledby={"bright-list-title-" + note._id}
+                    aria-describedby={"bright-list-preview-" + note._id} aria-current={draft?.noteId === note._id ? "true" : undefined}
+                    disabled={busy} onClick={() => openNote(note)}>
+                    <strong id={"bright-list-title-" + note._id}>{note.title}</strong>
+                    <span id={"bright-list-preview-" + note._id}>{note.content.slice(0, 200).split(/\r?\n/).map(line => line.trim()).filter(Boolean).join(", ")}</span>
+                  </button>
+                </li>)}
+            </ul>
+          </>}
+        </section>
+        <section className="bright-editor-pane" aria-label="Note editor">
+          {draft && <NoteEditor draft={draft} setDraft={setDraft} dirty={dirty} saved={saved} busy={busy}
+            mutation={mutation} error={editorError} deleteError={deleteError} createUncertain={createUncertain}
+            conflict={conflict} comparison={comparison} onCompare={compareLatest} onContinue={continueEditing}
+            titleRef={editorTitle} bodyRef={editorBody} onBack={backToNotes} onSave={save} onDelete={confirmDelete}
+            onTrace={canResearch && !researchPaused && draft.noteId ? () => {
+              setTraceNote({ id: draft.noteId });
+              setView("research");
+            } : undefined} />}
+          {!draft && notesStatus === "ready" && <p className="bright-editor-empty">{listItems.length ? "Choose a note to open it." : "Select New note to start writing."}</p>}
+        </section>
+      </main>
+
+      {canResearch && <div className="bright-find" hidden={view !== "research"}>
+        {researchPaused ? <main className="research-folio" aria-labelledby="research-paused-heading">
+          <h1 id="research-paused-heading">Find in notes</h1>
+          <p role="alert">Find in notes is paused. Copy any unsaved drafts before reloading the page.</p>
+          <button type="button" className="bright-primary" onClick={openNotesView}>Return to notes</button>
+        </main> : <ResearchFolio notes={listItems} traceNote={traceNote} active={view === "research"}
+          recheckSession={auth.refreshAuth} pauseResearch={() => {
+            setTraceNote(null);
+            setResearchPaused(true);
+          }} />}
+      </div>}
+
+      <Dialog open={Boolean(prompt)} onClose={closePrompt} aria-labelledby="bright-dialog-title" aria-describedby="bright-dialog-message"
+        PaperProps={{ className: "bright-screen bright-confirmation" }}>
+        <DialogTitle id="bright-dialog-title">{prompt?.title}</DialogTitle>
+        <DialogContent id="bright-dialog-message">{prompt?.message}</DialogContent>
+        <DialogActions>
+          <button type="button" className="bright-secondary" onClick={closePrompt}>{prompt?.cancelLabel}</button>
+          {prompt?.actionLabel && <button type="button" className="bright-danger" onClick={() => {
+            if (!navDialog) setConfirmation(null);
+            prompt.action();
+          }}>{prompt.actionLabel}</button>}
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }

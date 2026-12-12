@@ -1,0 +1,73 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import SearchIcon from "@mui/icons-material/Search";
+
+export default function NoteEditor({
+  draft, setDraft, dirty, saved, busy, mutation, error, deleteError,
+  createUncertain, conflict, comparison, onCompare, onContinue,
+  titleRef, bodyRef, onBack, onSave, onDelete, onTrace,
+}) {
+  const isNew = !draft.noteId;
+  const change = event => {
+    const { name, value } = event.target;
+    setDraft(previous => ({ ...previous, [name]: value }));
+  };
+
+  return <form className="bright-editor" aria-label={isNew ? "Create note" : "Edit note"} aria-busy={busy} onSubmit={onSave}>
+    <div className="bright-editor-tools">
+      <button type="button" className="bright-back bright-secondary" aria-label="Back to all notes" onClick={onBack} disabled={busy}>
+        <ArrowBackIcon aria-hidden="true" />All notes
+      </button>
+      <div className="bright-save-tools">
+        <span className="bright-save-status" role="status" aria-label="Save status">
+          {mutation ? mutation + "…" : dirty ? "Unsaved changes" : saved ? "Saved" : ""}
+        </span>
+        <button type="submit" className="bright-primary" disabled={busy || conflict || !dirty}>
+          {mutation === "Saving note" ? "Saving…" : "Save note"}
+        </button>
+      </div>
+    </div>
+    <div className="bright-title-row">
+      {isNew ? <>
+        <label className="bright-visually-hidden" htmlFor="bright-note-title">Title</label>
+        <input className="bright-title" id="bright-note-title" name="title" ref={titleRef} maxLength={120}
+          value={draft.title} onChange={change} placeholder="Note title" readOnly={busy || createUncertain} />
+      </> : <h2 className="bright-title" ref={titleRef} tabIndex={-1}>{draft.title}</h2>}
+      {!isNew && <div className="bright-note-actions">
+        {onTrace && <button type="button" className="bright-icon" disabled={busy}
+          aria-label={"Find related passages from " + draft.title} title="Find related passages" onClick={onTrace}>
+          <SearchIcon aria-hidden="true" />
+        </button>}
+        <button className="bright-secondary bright-delete" type="button" disabled={busy} onClick={onDelete}>
+          <DeleteOutlineIcon aria-hidden="true" /><span>Delete note</span>
+        </button>
+      </div>}
+    </div>
+    {error && <p className="bright-editor-feedback bright-error" role="alert">{error}</p>}
+    {deleteError && <p className="bright-editor-feedback bright-error" role="alert">{deleteError}</p>}
+    {createUncertain && <p className="bright-editor-feedback" id="bright-retry-help">
+      Try saving the same draft. It won’t make a second copy.
+    </p>}
+    {conflict && <div className="bright-editor-feedback">
+      <button className="bright-secondary" type="button" onClick={onCompare} disabled={busy || comparison?.status === "loading"}>
+        {comparison?.status === "loading" ? "Loading latest note…" : "Compare latest saved note"}
+      </button>
+      {comparison?.status === "error" && <p role="alert">The latest note could not be loaded. Try again.</p>}
+      {comparison?.status === "missing" && <p role="alert">This note is no longer available. Copy your draft before leaving.</p>}
+    </div>}
+    {comparison?.status === "ready" && <section className="bright-comparison" aria-label="Latest saved note">
+      <h3>Latest saved note</h3>
+      <p>{comparison.note.title}</p>
+      <label className="bright-visually-hidden" htmlFor="bright-latest-content">Latest saved content</label>
+      <textarea id="bright-latest-content" readOnly rows={4} value={comparison.note.content} />
+      {conflict ? <>
+        <p>Compare both versions. You can keep editing your draft and save when you’re ready.</p>
+        <button type="button" className="bright-secondary" onClick={onContinue} disabled={busy}>Continue editing my draft</button>
+      </> : <p role="status">Review both versions before saving.</p>}
+    </section>}
+    <label className="bright-visually-hidden" htmlFor="bright-note-body">Content</label>
+    <textarea className="bright-body" id="bright-note-body" name="content" ref={bodyRef}
+      value={draft.content} onChange={change} placeholder="Start writing…" maxLength={20000}
+      readOnly={busy || conflict || createUncertain} aria-describedby={createUncertain ? "bright-retry-help" : undefined} />
+  </form>;
+}

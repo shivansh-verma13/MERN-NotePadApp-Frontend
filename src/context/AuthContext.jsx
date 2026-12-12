@@ -2,51 +2,108 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { checkAuth, userLogin, userLogout, userSignUp } from "../helpers/api-communicators";
 
 const AuthContext = createContext(null);
+const SESSION_EPOCH_KEY = "notes.session-epoch";
+
+function readEpoch() {
+  try {
+    return window.localStorage.getItem(SESSION_EPOCH_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState("loading");
   const generation = useRef(0);
+  const epoch = useRef(null);
+  const [sessionVersion, setSessionVersion] = useState(0);
 
   const refreshAuth = useCallback(async () => {
     const attempt = ++generation.current;
+    setUsername("");
     setStatus("loading");
     try {
       const data = await checkAuth();
       if (attempt !== generation.current) return;
       setUsername(data.name);
+      setSessionVersion(previous => previous + 1);
       setStatus("authenticated");
     } catch (error) {
       if (attempt !== generation.current) return;
-      setUsername("");
       setStatus(error.response?.status === 401 ? "anonymous" : "error");
     }
   }, []);
 
   useEffect(() => {
+    function syncEpoch(next) {
+      if (next === epoch.current) return;
+      epoch.current = next;
+      refreshAuth();
+    }
+    function handleStorage(event) {
+      if (event.key === SESSION_EPOCH_KEY) syncEpoch(event.newValue);
+      if (event.key === null) syncEpoch(readEpoch());
+    }
+    function checkEpoch() {
+      syncEpoch(readEpoch());
+    }
+
+    epoch.current = readEpoch();
     refreshAuth();
-    return () => { generation.current += 1; };
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", checkEpoch);
+    window.addEventListener("pageshow", checkEpoch);
+    return () => {
+      generation.current += 1;
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", checkEpoch);
+      window.removeEventListener("pageshow", checkEpoch);
+    };
   }, [refreshAuth]);
 
+  function finishAuth(attempt) {
+    try {
+      // Only signal that the shared cookie changed. No identity or content is stored.
+      const next = window.crypto.randomUUID();
+      window.localStorage.setItem(SESSION_EPOCH_KEY, next);
+      epoch.current = next;
+    } catch {
+      // The current tab remains functional if storage is unavailable.
+    }
+    if (attempt !== generation.current) {
+      // A delayed successful response can still have changed the shared cookie.
+      refreshAuth();
+      throw new Error("Your session changed. Try again.");
+    }
+  }
+
   const login = async (username, password) => {
-    generation.current += 1;
+    const attempt = ++generation.current;
     const data = await userLogin(username, password);
+    finishAuth(attempt);
     setUsername(data.name);
+    setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
+
   const register = async (name, username, password) => {
-    generation.current += 1;
+    const attempt = ++generation.current;
     const data = await userSignUp(name, username, password);
+    finishAuth(attempt);
     setUsername(data.userName);
+    setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
+
   const logout = async () => {
+    const attempt = ++generation.current;
     await userLogout();
-    generation.current += 1;
+    finishAuth(attempt);
     setUsername("");
     setStatus("anonymous");
   };
 
-  return <AuthContext.Provider value={{ username, status, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ username, sessionVersion, status, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);
