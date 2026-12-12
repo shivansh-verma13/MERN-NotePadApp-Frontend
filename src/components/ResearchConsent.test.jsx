@@ -28,8 +28,8 @@ function openFolio(props = {}) {
   return render(<ResearchFolio notes={notes} active recheckSession={vi.fn()} pauseResearch={vi.fn()} {...props} />);
 }
 
-async function selectPassage() {
-  const disclosure = await screen.findByText("Try a demo answer");
+async function selectPassage(label = "Try a demo answer") {
+  const disclosure = await screen.findByText(label);
   expect(disclosure.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
@@ -130,4 +130,27 @@ test("leaving the Folio aborts confirmation and never restores the preview or re
   await screen.findByText("Try a demo answer");
   expect(screen.queryByRole("heading", { name: "Demo answer" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Run demo" })).toBeNull();
+});
+
+test("live research shows the Cloudflare destination and sends only after consent", async () => {
+  api.get.mockResolvedValue({ data: { available: true, synthetic: false } });
+  api.post.mockResolvedValueOnce({ data: {
+    ...preview, synthetic: false,
+    display: { ...preview.display, destination: "Cloudflare Workers AI", privacyTerms: "Cloudflare reads only the preview." },
+  } }).mockResolvedValueOnce({ data: {
+    synthetic: false, status: "answered", omitted: 0,
+    items: [{ kind: "claim", support: "qualified", accounts: [{ text: quote, citations: [{ ...selection, quote }] }] }],
+  } });
+  openFolio();
+  await selectPassage("Ask AI about these notes");
+  const heading = await screen.findByRole("heading", { name: "Review question and passages" });
+  expect(heading).toHaveFocus();
+  expect(screen.getByText("Cloudflare Workers AI")).toBeVisible();
+  const send = screen.getByRole("button", { name: "Send to Cloudflare" });
+  expect(send).toBeDisabled();
+  expect(api.post).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Allow Cloudflare/ }));
+  fireEvent.click(send);
+  expect(await screen.findByRole("heading", { name: "Lines from your notes" })).toHaveFocus();
+  expect(api.post).toHaveBeenNthCalledWith(2, "/research/confirm", { previewId, explicitConsent: true }, { signal: expect.any(AbortSignal) });
 });
