@@ -29,17 +29,17 @@ function openFolio(props = {}) {
 }
 
 async function selectPassage() {
-  const disclosure = await screen.findByText("Synthetic answer preview");
+  const disclosure = await screen.findByText("Try a demo answer");
   expect(disclosure.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
-  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: question } });
+  fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
   fireEvent.click(screen.getByRole("button", { name: "Pin quote" }));
   fireEvent.click(disclosure);
   const choices = screen.getByRole("group", { name: "Passages to include" });
   fireEvent.click(within(choices).getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Review fixture preview" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review passages" }));
 }
 
 beforeEach(() => {
@@ -50,15 +50,15 @@ beforeEach(() => {
 test("a disabled or missing synthetic capability leaves local keyword evidence usable without a research POST", async () => {
   api.get.mockRejectedValueOnce({ response: { status: 503, data: { status: "disabled" } } });
   openFolio();
-  expect(screen.getByText(/AI answers are unavailable/)).toBeVisible();
+  expect(screen.getByText(/Search matches words in your browser/)).toBeVisible();
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
-  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: question } });
+  fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
   await screen.findByRole("button", { name: "Pin quote" });
   expect(api.get).toHaveBeenCalledWith("/research/capabilities", { signal: expect.any(AbortSignal) });
   expect(api.post).not.toHaveBeenCalled();
-  expect(screen.queryByRole("button", { name: "Review fixture preview" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Review passages" })).toBeNull();
 });
 
 test("an exact preview exposes destination and terms and requires explicit consent before sending only its ID", async () => {
@@ -69,23 +69,23 @@ test("an exact preview exposes destination and terms and requires explicit conse
   });
   openFolio();
   await selectPassage();
-  const heading = await screen.findByRole("heading", { name: "Review exact question and passages" });
+  const heading = await screen.findByRole("heading", { name: "Review question and passages" });
   expect(heading).toHaveFocus();
   expect(screen.getByText(preview.display.destination)).toBeVisible();
   expect(screen.getByText(preview.display.privacyTerms)).toBeVisible();
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(api.post).toHaveBeenNthCalledWith(1, "/research/preview", { question, selections: [selection] }, { signal: expect.any(AbortSignal) });
-  const confirm = screen.getByRole("button", { name: "Run synthetic answer" });
+  const confirm = screen.getByRole("button", { name: "Run demo" });
   expect(confirm).toBeDisabled();
   fireEvent.click(confirm);
   expect(api.post).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Allow this local test/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Allow this demo/ }));
   fireEvent.click(confirm);
-  expect(await screen.findByRole("heading", { name: "Synthetic result" })).toHaveFocus();
+  expect(await screen.findByRole("heading", { name: "Demo answer" })).toHaveFocus();
   expect(screen.getByText("June is planned.")).toBeVisible();
   expect(api.post).toHaveBeenNthCalledWith(2, "/research/confirm", { previewId, explicitConsent: true }, { signal: expect.any(AbortSignal) });
-  fireEvent.click(screen.getByRole("button", { name: "Clear synthetic result" }));
-  expect(screen.getByRole("button", { name: "Review fixture preview" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Clear answer" }));
+  expect(screen.getByRole("button", { name: "Review passages" })).toHaveFocus();
 });
 
 test("a mismatched exact quote blocks confirmation even when the response has the right ID and revision", async () => {
@@ -95,7 +95,7 @@ test("a mismatched exact quote blocks confirmation even when the response has th
   openFolio();
   await selectPassage();
   expect(await screen.findByRole("alert")).toHaveTextContent("did not match your question and selected passages");
-  expect(screen.queryByRole("button", { name: "Run synthetic answer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Run demo" })).toBeNull();
   expect(api.post).toHaveBeenCalledTimes(1);
 });
 
@@ -105,10 +105,10 @@ test("a question edit aborts a pending preview and suppresses its late response"
   openFolio();
   await selectPassage();
   const signal = api.post.mock.calls[0][2].signal;
-  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "New question?" } });
+  fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: "New question?" } });
   expect(signal.aborted).toBe(true);
   await act(async () => resolve({ data: preview }));
-  expect(screen.queryByRole("button", { name: "Run synthetic answer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Run demo" })).toBeNull();
 });
 
 test("leaving the Folio aborts confirmation and never restores the preview or result", async () => {
@@ -120,14 +120,14 @@ test("leaving the Folio aborts confirmation and never restores the preview or re
   const props = { notes, recheckSession, pauseResearch };
   const { rerender } = render(<ResearchFolio {...props} active />);
   await selectPassage();
-  fireEvent.click(await screen.findByRole("checkbox", { name: /Allow this local test/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Run synthetic answer" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /Allow this demo/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Run demo" }));
   const signal = api.post.mock.calls[1][2].signal;
   rerender(<ResearchFolio {...props} active={false} />);
   expect(signal.aborted).toBe(true);
   await act(async () => resolve({ data: { status: "abstained", synthetic: true, items: [], omitted: 0 } }));
   rerender(<ResearchFolio {...props} active />);
-  await screen.findByText("Synthetic answer preview");
-  expect(screen.queryByRole("heading", { name: "Synthetic result" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Run synthetic answer" })).toBeNull();
+  await screen.findByText("Try a demo answer");
+  expect(screen.queryByRole("heading", { name: "Demo answer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Run demo" })).toBeNull();
 });

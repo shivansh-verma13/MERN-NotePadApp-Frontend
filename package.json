@@ -17,7 +17,7 @@
     "start": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "lint": "eslint src/components/AddNote.jsx src/components/Dialog.jsx src/components/Note.jsx src/components/App.jsx src/components/Heading.jsx src/components/ResearchFolio.jsx src/components/ResearchConsent.jsx src/components/ResearchConsent.test.jsx src/helpers/evidence.js src/helpers/evidence.test.js src/components/SignUp.jsx src/components/AddNote.test.jsx src/components/Dialog.test.jsx src/components/App.test.jsx src/components/SignUp.test.jsx src/context/AuthContext.jsx src/context/AuthContext.test.jsx src/helpers/api-client.js src/helpers/api-client.test.js src/helpers/api-communicators.js src/index.jsx src/routes.jsx src/routes.test.jsx src/test/setup.js vitest.config.mjs vite.config.mjs eslint.config.mjs scripts/verify-toolchain.mjs --max-warnings 0",
+    "lint": "eslint src/components/App.jsx src/components/NoteEditor.jsx src/components/ResearchFolio.jsx src/components/ResearchConsent.jsx src/components/ResearchConsent.test.jsx src/helpers/evidence.js src/helpers/evidence.test.js src/components/SignUp.jsx src/components/App.test.jsx src/components/SignUp.test.jsx src/context/AuthContext.jsx src/context/AuthContext.test.jsx src/helpers/api-client.js src/helpers/api-client.test.js src/helpers/api-communicators.js src/index.jsx src/routes.jsx src/routes.test.jsx src/test/setup.js vitest.config.mjs vite.config.mjs eslint.config.mjs scripts/verify-toolchain.mjs --max-warnings 0",
     "dev": "vite",
     "preview": "vite preview",
     "test:toolchain": "node scripts/verify-toolchain.mjs",

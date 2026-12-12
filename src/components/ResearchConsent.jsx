@@ -4,12 +4,12 @@ import { getResearchCapability, previewResearch, confirmResearch } from "../help
 import { anchorKey } from "../helpers/evidence";
 
 const messages = {
-  "source-unavailable": "A selected passage is unavailable. Refresh research sources and start a new preview.",
-  "source-changed": "A selected passage changed. Refresh research sources and start a new preview.",
+  "source-unavailable": "A selected passage is unavailable. Refresh notes and start a new preview.",
+  "source-changed": "A selected passage changed. Refresh notes and start a new preview.",
   "preview-expired": "This preview expired. Review a new preview to continue.",
-  "budget-unavailable": "Fixture capacity is unavailable. Try a new preview later.",
+  "budget-unavailable": "The demo is busy. Try again later.",
   "preview-limit": "Too many recent previews. Wait up to 2 minutes before trying again.",
-  timeout: "The fixture timed out. Review a new preview to try again.",
+  timeout: "The demo timed out. Review the passages again.",
 };
 
 function selectionFor({ noteId, revision, start, end }) {
@@ -80,10 +80,10 @@ export default function ResearchConsent({ question, pins, contextKey, recheckSes
     return () => controller.abort();
   }, [recheckSession]);
 
-  if (!available) return <p className="folio-status">AI answers are unavailable. Keyword search stays in this browser.</p>;
+  if (!available) return <p className="folio-status">Search matches words in your browser.</p>;
 
   return <details className="folio-consent">
-    <summary>Synthetic answer preview<ExpandMoreIcon /></summary>
+    <summary>Try a demo answer<ExpandMoreIcon /></summary>
     <ConsentFlow key={contextKey} question={question} pins={pins}
       recheckSession={recheckSession} sourceAction={sourceAction} />
   </details>;
@@ -175,7 +175,7 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
       if (failure?.response?.status === 401) recheckSession?.();
       const status = failure?.response?.data?.status;
       setError(Object.hasOwn(messages, status) ? messages[status] :
-        "The synthetic answer service could not finish the request. Review a new preview to try again.");
+        "The demo couldn’t finish. Review the passages to try again.");
     } finally {
       if (operation.current === controller) {
         operation.current = null;
@@ -185,7 +185,7 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
   }
 
   return <div className="folio-consent-body">
-    <p>Tests with fictional notes only. Choose up to five pinned passages for your question.</p>
+    <p>Use fictional notes only. Choose up to five pinned passages for the demo.</p>
     {!question && <p>Enter a question in the search field.</p>}
     {!pins.length && <p>Pin a passage from a selected note to include it.</p>}
     {pins.length > 0 && <fieldset>
@@ -204,11 +204,11 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
       })}
     </fieldset>}
     {!preview && !result && <button ref={previewButton} type="button" className="folio-primary"
-      disabled={!question || !chosen.length || Boolean(pending)} onClick={() => run("preview")}>Review fixture preview</button>}
-    {!!pending && <p role="status">{pending === "preview" ? "Checking the selected passages…" : "Running the synthetic fixture…"}</p>}
+      disabled={!question || !chosen.length || Boolean(pending)} onClick={() => run("preview")}>Review passages</button>}
+    {!!pending && <p role="status">{pending === "preview" ? "Checking the selected passages…" : "Running demo…"}</p>}
     {error && <p role="alert">{error}</p>}
     {preview && <div>
-      <h3 ref={followupHeading} tabIndex={-1}>Review exact question and passages</h3>
+      <h3 ref={followupHeading} tabIndex={-1}>Review question and passages</h3>
       <p><strong>Question</strong> {preview.display.question}</p>
       <p><strong>Destination</strong> {preview.display.destination}</p>
       <p>{preview.display.privacyTerms}</p>
@@ -218,17 +218,17 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
         <blockquote>{excerpt.quote}</blockquote>
       </li>)}</ol>
       <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
-        Allow this local test to use the question and passages above.</label>
+        Allow this demo to use the question and passages above.</label>
       <button type="button" className="folio-primary" disabled={!consent}
-        onClick={() => run("confirm")}>Run synthetic answer</button>
+        onClick={() => run("confirm")}>Run demo</button>
     </div>}
     {result && <div>
-      <h3 ref={followupHeading} tabIndex={-1}>Synthetic result</h3>
-      {result.status === "abstained" && <p>The fixture did not find enough support for an answer.</p>}
-      {result.omitted > 0 && <p>Omitted {result.omitted} fixture {result.omitted === 1 ? "item" : "items"} that did not pass verification.</p>}
+      <h3 ref={followupHeading} tabIndex={-1}>Demo answer</h3>
+      {result.status === "abstained" && <p>The demo found too little support for an answer.</p>}
+      {result.omitted > 0 && <p>Left out {result.omitted} {result.omitted === 1 ? "item" : "items"} with too little support.</p>}
       {result.items.map((item, index) => <article key={index}>
         {item.kind === "contradiction" && <h4>Unresolved contradiction</h4>}
-        {item.support === "qualified" && <p className="folio-status">Qualified by the fixture</p>}
+        {item.support === "qualified" && <p className="folio-status">Partly supported</p>}
         {item.accounts.map((account, accountIndex) => <div key={accountIndex}>
           <p>{account.text}</p>
           <ul>{account.citations.map((citation, citationIndex) => {
@@ -244,7 +244,7 @@ function ConsentFlow({ question, pins, recheckSession, sourceAction }) {
       </article>)}
     </div>}
     {(preview || result || pending) && <button type="button" className="folio-link" onClick={cancel}>
-      {result ? "Clear synthetic result" : "Cancel synthetic answer"}
+      {result ? "Clear answer" : "Cancel demo"}
     </button>}
   </div>;
 }

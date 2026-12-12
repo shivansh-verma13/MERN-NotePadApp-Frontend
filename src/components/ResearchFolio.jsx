@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import LayersOutlinedIcon from "@mui/icons-material/LayersOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -11,7 +10,7 @@ import "./ResearchFolio.css";
 
 const unavailableMessages = {
   unavailable: "This source is no longer available.",
-  changed: "This source changed. Refresh research sources and search again.",
+  changed: "This source changed. Refresh notes and search again.",
   failed: "We couldn’t check this source. Try opening it again.",
 };
 
@@ -43,7 +42,6 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
   const noteChooser = useRef(null);
   const noteChooserToggle = useRef(null);
   const startingOptions = useRef(null);
-  const questionInput = useRef(null);
   const conclusionInput = useRef(null);
   const resultsHeading = useRef(null);
   const sourceHeading = useRef(null);
@@ -167,7 +165,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
         return;
       }
       if (anchor) setCheckedSources(previous => new Map(previous).set(key, "failed"));
-      else setRefreshError("Research sources couldn’t be refreshed. Try again.");
+      else setRefreshError("Couldn’t refresh notes. Try again.");
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -209,12 +207,10 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
 
   return (
     <main className="research-folio" aria-labelledby="folio-heading">
-      <div className="folio-breadcrumb"><span>Research</span><span aria-hidden="true">/</span>
-        <span>{startingNote?.title || "Folio"}</span></div>
       <div className="folio-title">
-        <h1 id="folio-heading" tabIndex={-1} ref={folioHeading}>{search?.question || "Research Folio"}</h1>
+        <h1 id="folio-heading" tabIndex={-1} ref={folioHeading}>{search?.question || "Find in notes"}</h1>
         <button type="button" className="folio-primary folio-write" onClick={() => conclusionInput.current?.focus()}>
-          Write conclusion
+          Write a summary
         </button>
       </div>
       <div className="folio-tools">
@@ -223,7 +219,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
           <div className="folio-picker-panel">
             <fieldset>
               <legend>Notes to search</legend>
-              {comparedNotes.length === 0 && <p>Save a note in Notes to add it as a source.</p>}
+              {comparedNotes.length === 0 && <p>Save a note to search it here.</p>}
               {comparedNotes.map(note => <label key={note._id}>
                 <input type="checkbox" checked={selectedIds.includes(note._id)} onChange={event => {
                   const checked = event.target.checked;
@@ -235,6 +231,10 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
                 {note.title}
               </label>)}
             </fieldset>
+            <button type="button" className="folio-link" onClick={() => {
+              if (noteChooser.current) noteChooser.current.open = false;
+              noteChooserToggle.current?.focus();
+            }}>Done</button>
           </div>
         </details>
         <details className="folio-starting" ref={startingOptions} name="folio-source-options">
@@ -258,7 +258,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
                   {quote.trim().slice(0, 100)}{quote.trim().length > 100 ? "…" : ""}
                 </option>)}
               </select>
-              <label htmlFor="folio-passage-text">Saved passage (select text to narrow the search)</label>
+              <label htmlFor="folio-passage-text">Saved passage (select words to narrow the search)</label>
               <textarea key={startingNote._id + ":" + paragraphIndex} id="folio-passage-text" readOnly rows={3}
                 value={passages[Number(paragraphIndex)]?.quote ?? ""}
                 onSelect={event => {
@@ -269,17 +269,31 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
           </div>
         </details>
         <button type="button" className="folio-link folio-refresh" disabled={Boolean(pending)} onClick={() => readSources()}>
-          {pending === "refresh" ? "Refreshing sources…" : "Refresh research sources"}
-        </button>
-        <button type="button" className="folio-link folio-jump-search" onClick={() => questionInput.current?.focus()}>
-          Go to search
+          {pending === "refresh" ? "Refreshing notes…" : "Refresh notes"}
         </button>
       </div>
       {refreshError && <p className="folio-error" role="alert">{refreshError}</p>}
+      <form className="folio-query" aria-label="Find passages" onSubmit={submit}>
+        <div className="folio-query-field">
+          <SearchIcon />
+          <label className="folio-visually-hidden" htmlFor="folio-question">Words to find</label>
+          <input id="folio-question" value={query} maxLength={400}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Search selected notes" />
+        </div>
+        <button type="button" className="folio-composer-notes" onClick={() => {
+          if (noteChooser.current) noteChooser.current.open = true;
+          noteChooserToggle.current?.focus();
+        }}>
+          <LayersOutlinedIcon />{selectedIds.length ? selectedLabel : "Select notes"}<ExpandMoreIcon />
+        </button>
+        <button type="submit" aria-label="Find passages" title="Find passages" className="folio-primary folio-submit"
+          disabled={!selectedIds.length || !(query.trim() || passages.length)}>Find passages</button>
+      </form>
       <div className="folio-grid">
         <section className="folio-evidence" aria-labelledby="folio-evidence-heading">
-          <h2 id="folio-evidence-heading">{!search ? "Find passages in your notes" : matches.length ? matchMessage : "No matching passages"}</h2>
-          {!search && <p>Choose notes to search, then enter a question or keywords.</p>}
+          <h2 id="folio-evidence-heading">{!search ? "Matching passages" : matches.length ? matchMessage : "No matching passages"}</h2>
+          {!search && <p>Choose notes and enter words you want to find.</p>}
           {search && !matches.length && <p>Try another question or change the selected notes.</p>}
           {matches.length > 0 && !featured.length && <p>Refresh your sources and search again to see current passages.</p>}
           {startingQuote &&
@@ -334,14 +348,15 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
         </section>
         <section className="folio-brief" aria-labelledby="folio-brief-heading">
           <div className="folio-section-title">
-            <h2 id="folio-brief-heading">Your conclusion</h2>
-            <label className="folio-status" htmlFor="folio-conclusion">Private draft · this session only</label>
+            <h2 id="folio-brief-heading"><label htmlFor="folio-conclusion">Your summary</label></h2>
           </div>
-          <textarea id="folio-conclusion" ref={conclusionInput} rows={4} maxLength={20000} value={conclusion}
-            onChange={event => setConclusion(event.target.value)} placeholder="Write what the evidence supports and what remains open." />
+          <p id="folio-summary-help" className="folio-status">Copy your summary before leaving. Closing this page clears it.</p>
+          <textarea id="folio-conclusion" aria-describedby="folio-summary-help" ref={conclusionInput} rows={4} maxLength={20000} value={conclusion}
+            onChange={event => setConclusion(event.target.value)} placeholder="Write what you found." />
         </section>
         <section className="folio-pinned" aria-labelledby="folio-pinned-heading">
-          <h2 id="folio-pinned-heading">Pinned quotes <span className="folio-status">(session only)</span></h2>
+          <h2 id="folio-pinned-heading">Selected quotes</h2>
+          {pins.length > 0 && <p className="folio-status">Copy quotes before leaving. Closing this page clears this list.</p>}
           {!pins.length && <p>Pin passages you want to compare.</p>}
           {pins.length === 12 && <p>Unpin a quote before adding another.</p>}
           {pins.length > 0 && <ul className="folio-pins">{pins.map(anchor => {
@@ -359,23 +374,6 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
           })}</ul>}
         </section>
       </div>
-      <form className="folio-query" aria-label="Find evidence" onSubmit={submit}>
-        <div className="folio-query-field">
-          <SearchIcon />
-          <label className="folio-visually-hidden" htmlFor="folio-question">Question or keywords</label>
-          <input id="folio-question" ref={questionInput} value={query} maxLength={400}
-            onChange={event => setQuery(event.target.value)}
-            placeholder={search ? "Ask a follow-up question…" : "Ask a question about the selected notes…"} />
-        </div>
-        <button type="button" className="folio-composer-notes" onClick={() => {
-          if (noteChooser.current) noteChooser.current.open = true;
-          noteChooserToggle.current?.focus();
-        }}>
-          <LayersOutlinedIcon />{selectedIds.length ? selectedLabel : "Select notes"}<ExpandMoreIcon />
-        </button>
-        <button type="submit" aria-label="Find passages" title="Find passages" className="folio-primary folio-submit"
-          disabled={!selectedIds.length || !(query.trim() || passages.length)}><ArrowForwardIcon /></button>
-      </form>
       {active && <ResearchConsent question={query.trim()} pins={researchPins} recheckSession={recheckSession}
         contextKey={JSON.stringify([query, sourceId, selectedIds, researchPins.map(anchorKey)])}
         sourceAction={anchor => sourceAction(anchor, statusFor(anchor))} />}

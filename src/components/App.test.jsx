@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import React from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import App from "./App";
@@ -7,109 +6,161 @@ import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("../helpers/api-communicators", () => ({ getAllUserNotes: vi.fn(), getResearchCapability: vi.fn(), createNote: vi.fn(), deleteUserNote: vi.fn(), updateUserNote: vi.fn() }));
-vi.mock("./Heading", () => ({
-  default: ({ onNavigate, researchEnabled }) => researchEnabled && <>
-    <button type="button" onClick={() => onNavigate("notes")}>Notes</button>
-    <button type="button" onClick={() => onNavigate("research")}>Research</button>
-  </>,
+vi.mock("../helpers/api-communicators", () => ({
+  getAllUserNotes: vi.fn(),
+  getResearchCapability: vi.fn(),
+  createNote: vi.fn(),
+  deleteUserNote: vi.fn(),
+  updateUserNote: vi.fn(),
 }));
-vi.mock("./Footer", () => ({ default: () => null }));
 const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));
-vi.mock("react-hot-toast", () => ({ default: { loading: vi.fn(), success: vi.fn(), error: vi.fn() } }));
-afterEach(() => vi.clearAllMocks());
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => mockNavigate,
+  useBlocker: () => ({ state: "unblocked" }),
+}));
+
+afterEach(() => vi.resetAllMocks());
 
 const fixtures = [
   { _id: "synthetic-a", title: "Travel plans", content: "Book the train" },
   { _id: "synthetic-b", title: "Groceries", content: "Buy TRAIL mix" },
   { _id: "synthetic-c", title: "Literal [draft]", content: "Unpublished ideas" },
 ];
+
+const added = { _id: "synthetic-d", title: "Budget", content: "Expenses" };
+const conflict = { response: { status: 409, data: { code: "NOTE_CONFLICT" } } };
+const button = name => screen.getByRole("button", { name });
+const status = name => screen.getByRole("status", { name });
+const noteList = () => within(screen.getByRole("list", { name: "Your notes" }));
+const body = () => screen.getByLabelText("Content", { exact: true });
+const title = () => screen.getByLabelText("Title", { exact: true });
+const click = name => fireEvent.click(button(name));
+const type = (field, value) => fireEvent.change(field, { target: { value } });
+
 function authenticated() {
   useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Synthetic owner" });
 }
 
+async function showNotes(notes = fixtures) {
+  authenticated();
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: notes });
+  const rendered = render(<App />);
+  await screen.findByRole("searchbox", { name: "Search notes" });
+  return rendered;
+}
+
+function startNote(note = added) {
+  click("New note");
+  type(title(), note.title);
+  type(body(), note.content);
+}
+
+function confirm(action) {
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: action }));
+}
+
+async function startConflict() {
+  type(body(), "Retained owner draft");
+  click("Save note");
+  await screen.findByRole("alert");
+}
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
 test("loading is distinct from an empty library and ignores a response after unmount", async () => {
   authenticated();
-  let resolve;
-  getAllUserNotes.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  const read = deferred();
+  getAllUserNotes.mockReturnValueOnce(read.promise);
   const { unmount } = render(<App />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading your notes");
   expect(screen.queryByText(/No notes yet/)).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
   unmount();
-  await act(async () => resolve({ userNotes: fixtures }));
+  await act(async () => read.resolve({ userNotes: fixtures }));
 });
 
-test("failed reads show a retry that can recover to an honest empty library", async () => {
+test("failed reads show a retry that can recover to an empty library", async () => {
   authenticated();
-  getAllUserNotes.mockRejectedValueOnce(new Error("Synthetic outage"))
-    .mockResolvedValueOnce({ userNotes: [] });
+  getAllUserNotes.mockRejectedValueOnce(new Error("Synthetic outage")).mockResolvedValueOnce({ userNotes: [] });
   render(<App />);
   expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
   expect(screen.queryByText(/No notes yet/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Retry loading notes" }));
-  expect(await screen.findByText(/No notes yet/)).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("0 of 0 notes shown");
+  click("Retry loading notes");
+  expect(await screen.findByText("No notes yet.")).toBeVisible();
+  expect(status("Notes shown")).toHaveTextContent("0 of 0 notes shown");
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
 });
 
-test("search matches title and content without case, trims whitespace, treats symbols literally and clears", async () => {
+test("a malformed library response shows the retry state", async () => {
   authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: null }).mockResolvedValueOnce({ userNotes: fixtures });
   render(<App />);
-  const search = await screen.findByRole("searchbox", { name: "Search notes" });
-  fireEvent.change(search, { target: { value: "  TRA  " } });
-  expect(within(screen.getByRole("list", { name: "Your notes" })).getAllByRole("listitem")).toHaveLength(2);
-  expect(screen.getByRole("status")).toHaveTextContent("2 of 3 notes shown");
-  fireEvent.change(search, { target: { value: "[draft]" } });
-  expect(screen.getByRole("heading", { name: "Literal [draft]" })).toBeVisible();
-  expect(screen.queryByRole("heading", { name: "Travel plans" })).not.toBeInTheDocument();
-  fireEvent.change(search, { target: { value: "missing" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your notes could not be loaded");
+  click("Retry loading notes");
+  expect(await screen.findByRole("heading", { name: fixtures[0].title })).toBeVisible();
+});
+
+test("search matches title and content without case, treats symbols literally and clears", async () => {
+  await showNotes();
+  const search = screen.getByRole("searchbox", { name: "Search notes" });
+  type(search, "  TRA  ");
+  expect(noteList().getAllByRole("listitem")).toHaveLength(2);
+  expect(status("Notes shown")).toHaveTextContent("2 of 3 notes shown");
+  type(search, "[draft]");
+  expect(noteList().getByRole("button", { name: "Literal [draft]" })).toBeVisible();
+  expect(noteList().queryByRole("button", { name: "Travel plans" })).not.toBeInTheDocument();
+  type(search, "missing");
   expect(screen.getByText(/No notes match/)).toBeVisible();
   expect(screen.queryByText(/No notes yet/)).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  click("Clear search");
   expect(search).toHaveValue("");
-  expect(screen.getByRole("status")).toHaveTextContent("3 of 3 notes shown");
+  expect(search).toHaveFocus();
+  expect(status("Notes shown")).toHaveTextContent("3 of 3 notes shown");
   expect(getAllUserNotes).toHaveBeenCalledTimes(1);
 });
 
-test("creation keeps the filter while counting the saved note from the API response", async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
-  createNote.mockResolvedValueOnce({ notes: [...fixtures, { _id: "synthetic-d", title: "Budget", content: "Expenses" }] });
-  render(<App />);
-  fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "train" } });
-  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Budget" } });
-  fireEvent.change(screen.getByLabelText("Content"), { target: { value: "Expenses" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save note" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 of 4 notes shown"));
-  expect(screen.getByRole("searchbox")).toHaveValue("train");
+test("creation retains the filter, selects the saved note and keeps its title as a heading", async () => {
+  await showNotes();
+  createNote.mockResolvedValueOnce({ notes: [...fixtures, added] });
+  const search = screen.getByRole("searchbox");
+  type(search, "train");
+  startNote();
+  expect(title()).toHaveFocus();
+  click("Save note");
+  expect(await screen.findByRole("heading", { name: "Budget" })).toBeVisible();
+  expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  expect(status("Save status")).toHaveTextContent("Saved");
+  expect(status("Notes shown")).toHaveTextContent("1 of 4 notes shown");
+  expect(search).toHaveValue("train");
   expect(createNote).toHaveBeenCalledWith("Budget", "Expenses", expect.stringMatching(/^\d{13}\.[a-f\d-]{36}$/i));
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-  expect(screen.getByRole("heading", { name: "Budget" })).toBeVisible();
+  click("Clear search");
+  expect(noteList().getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "true");
 });
 
-test("filtered edit and deletion retain note IDs and recompute matches from saved responses", async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
-  updateUserNote.mockResolvedValueOnce({ notes: fixtures.map(note => note._id === "synthetic-b" ? { ...note, content: "Buy milk" } : note) });
-  deleteUserNote.mockResolvedValueOnce({ userNotes: fixtures.filter(note => note._id !== "synthetic-c") });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  render(<App />);
-  fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "trail" } });
-  fireEvent.click(screen.getByRole("button", { name: "Edit Groceries" }));
-  const dialog = await screen.findByRole("dialog");
-  fireEvent.change(within(dialog).getByLabelText("Content"), { target: { value: "Buy milk" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(screen.getByText(/No notes match/)).toBeVisible());
+test("filtered edit and deletion use the selected note ID and recompute results", async () => {
+  await showNotes();
+  const edited = fixtures.map(note => note._id === "synthetic-b" ? { ...note, content: "Buy milk" } : note);
+  updateUserNote.mockResolvedValueOnce({ notes: edited });
+  deleteUserNote.mockResolvedValueOnce({ userNotes: edited.slice(0, 2) });
+  const search = screen.getByRole("searchbox");
+  type(search, "trail");
+  click("Groceries");
+  type(body(), "Buy milk");
+  click("Save note");
+  await screen.findByText(/No notes match/);
   expect(updateUserNote).toHaveBeenCalledWith("Buy milk", "synthetic-b", 0);
-  fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "[draft]" } });
-  fireEvent.click(screen.getByRole("button", { name: "Delete Literal [draft]" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 of 2 notes shown"));
+  type(search, "[draft]");
+  click("Literal [draft]");
+  click("Delete note");
+  confirm("Delete note");
+  await waitFor(() => expect(status("Notes shown")).toHaveTextContent("0 of 2 notes shown"));
   expect(deleteUserNote).toHaveBeenCalledWith("synthetic-c", 0);
-  confirm.mockRestore();
 });
 
 test("notes wait for session restoration without redirect or a premature API call", () => {
@@ -119,12 +170,14 @@ test("notes wait for session restoration without redirect or a premature API cal
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(getAllUserNotes).not.toHaveBeenCalled();
 });
+
 test("session failure shows retry; anonymous session redirects", () => {
   const refreshAuth = vi.fn();
   useAuth.mockReturnValue({ status: "error", isLoggedIn: false, username: "", refreshAuth });
   const { rerender } = render(<App />);
   expect(screen.getByRole("alert")).toHaveTextContent("Unable to check your session");
-  expect(screen.getByRole("button", { name: "Retry session check" })).toBeEnabled();
+  click("Retry session check");
+  expect(refreshAuth).toHaveBeenCalledOnce();
   expect(mockNavigate).not.toHaveBeenCalled();
   useAuth.mockReturnValue({ status: "anonymous", isLoggedIn: false, username: "" });
   rerender(<App />);
@@ -132,277 +185,386 @@ test("session failure shows retry; anonymous session redirects", () => {
   expect(getAllUserNotes).not.toHaveBeenCalled();
 });
 
-function deferred() {
-  let resolve, reject;
-  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
-  return { promise, resolve, reject };
-}
-
-test("a delayed create prevents overlapping delete/edit and cannot restore a later deletion", async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
+test("a delayed create rejects duplicate saves and overlapping note actions, with search kept usable", async () => {
+  await showNotes();
   const creation = deferred();
   createNote.mockReturnValueOnce(creation.promise);
-  const added = { _id: "synthetic-d", title: "Budget", content: "Expenses" };
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   deleteUserNote.mockResolvedValueOnce({ userNotes: [...fixtures.slice(1), added] });
-  render(<App />);
-  await screen.findByRole("searchbox");
-  fireEvent.change(screen.getByLabelText("Title"), { target: { value: added.title } });
-  fireEvent.change(screen.getByLabelText("Content"), { target: { value: added.content } });
-  fireEvent.submit(screen.getByRole("form", { name: "Create note" }));
-  fireEvent.submit(screen.getByRole("form", { name: "Create note" }));
-  const remove = screen.getByRole("button", { name: "Delete Travel plans" });
-  expect(remove).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Edit Groceries" })).toBeDisabled();
-  expect(screen.getByText(/Please wait before changing another note/)).toHaveTextContent("Saving note");
-  fireEvent.click(remove);
-  expect(deleteUserNote).not.toHaveBeenCalled();
-  expect(updateUserNote).not.toHaveBeenCalled();
-  expect(confirm).not.toHaveBeenCalled();
+  startNote();
+  const form = screen.getByRole("form", { name: "Create note" });
+  fireEvent.submit(form);
+  fireEvent.submit(form);
   expect(createNote).toHaveBeenCalledTimes(1);
-  // Search stays usable while persistence is pending.
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Travel" } });
+  expect(body()).toHaveValue("Expenses");
+  expect(button("Saving…")).toBeDisabled();
+  expect(button("New note")).toBeDisabled();
+  expect(button("Travel plans")).toBeDisabled();
+  type(screen.getByRole("searchbox"), "Travel");
   await act(async () => creation.resolve({ notes: [...fixtures, added] }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete Travel plans" }));
-  await waitFor(() => expect(screen.getByText(/0 of 3 notes shown/)).toBeVisible());
+  click("Travel plans");
+  click("Delete note");
+  confirm("Delete note");
+  await waitFor(() => expect(status("Notes shown")).toHaveTextContent("0 of 3 notes shown"));
   expect(deleteUserNote).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-  expect(screen.queryByRole("heading", { name: "Travel plans" })).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Budget" })).toBeVisible();
-  confirm.mockRestore();
+  expect(updateUserNote).not.toHaveBeenCalled();
 });
 
-test("a pending delete blocks creation and other note writes; failure unlocks a retained draft for retry", async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
+test("a pending delete blocks opening other notes and a failure keeps the draft", async () => {
+  await showNotes();
   const deletion = deferred();
   deleteUserNote.mockReturnValueOnce(deletion.promise).mockResolvedValueOnce({ userNotes: fixtures.slice(1) });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  render(<App />);
-  await screen.findByRole("searchbox");
-  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Retained draft" } });
-  fireEvent.change(screen.getByLabelText("Content"), { target: { value: "Not yet saved" } });
-  fireEvent.click(screen.getByRole("button", { name: "Delete Travel plans" }));
-  expect(screen.getByRole("button", { name: "Save note" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Delete Groceries" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Edit Groceries" })).toBeDisabled();
-  fireEvent.submit(screen.getByRole("form", { name: "Create note" }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete Groceries" }));
-  expect(createNote).not.toHaveBeenCalled();
+  type(body(), "Keep this draft");
+  const newNote = button("New note");
+  const anotherNote = button("Groceries");
+  const saveNote = button("Save note");
+  click("Delete note");
+  confirm("Delete note");
+  expect(newNote).toBeDisabled();
+  expect(anotherNote).toBeDisabled();
+  expect(saveNote).toBeDisabled();
+  fireEvent.submit(body().form);
+  expect(updateUserNote).not.toHaveBeenCalled();
   expect(deleteUserNote).toHaveBeenCalledTimes(1);
   await act(async () => deletion.reject(new Error("Synthetic outage")));
-  expect(screen.getByRole("heading", { name: "Travel plans" })).toBeVisible();
-  expect(screen.getByLabelText("Title")).toHaveValue("Retained draft");
-  expect(screen.getByLabelText("Content")).toHaveValue("Not yet saved");
-  expect(screen.getByRole("button", { name: "Save note" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("button", { name: "Delete Travel plans" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm the delete");
+  expect(body()).toHaveValue("Keep this draft");
+  expect(button("Save note")).toBeEnabled();
+  click("Delete note");
+  confirm("Delete note");
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Travel plans" })).not.toBeInTheDocument());
-  confirm.mockRestore();
 });
 
-test("pending edits block overlapping writes and a failed edit retains content and releases the guard", async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures });
+test("pending edits block overlapping writes and failed updates can retry with the same draft and revision", async () => {
+  await showNotes([{ ...fixtures[0], revision: 4 }, ...fixtures.slice(1)]);
   const editing = deferred();
-  updateUserNote.mockReturnValueOnce(editing.promise).mockResolvedValueOnce({ notes: fixtures });
-  render(<App />);
-  await screen.findByRole("searchbox");
-  const createForm = screen.getByRole("form", { name: "Create note" });
-  const createButton = within(createForm).getByRole("button");
-  const deleteButton = screen.getByRole("button", { name: "Delete Travel plans" });
-  fireEvent.click(screen.getByRole("button", { name: "Edit Groceries" }));
-  const dialog = await screen.findByRole("dialog");
-  fireEvent.change(within(dialog).getByLabelText("Content"), { target: { value: "Keep my changes" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-  fireEvent.submit(within(dialog).getByRole("button", { name: /Saving/ }).closest("form"));
-  expect(deleteButton).toBeDisabled();
-  expect(createButton).toBeDisabled();
-  fireEvent.submit(createForm);
-  fireEvent.click(deleteButton);
+  const edited = { ...fixtures[0], content: "Keep my changes", revision: 5 };
+  updateUserNote.mockReturnValueOnce(editing.promise).mockResolvedValueOnce({ notes: [edited, ...fixtures.slice(1)] });
+  type(body(), edited.content);
+  click("Save note");
+  expect(button("Delete note")).toBeDisabled();
+  expect(button("New note")).toBeDisabled();
+  expect(button("Groceries")).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "Edit note" }));
   expect(createNote).not.toHaveBeenCalled();
   expect(deleteUserNote).not.toHaveBeenCalled();
   expect(updateUserNote).toHaveBeenCalledTimes(1);
-  expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
   await act(async () => editing.reject(new Error("Synthetic outage")));
-  expect(within(dialog).getByRole("alert")).toHaveTextContent("Retrying uses the same revision");
-  expect(within(dialog).getByLabelText("Content")).toHaveValue("Keep my changes");
-  expect(deleteButton).toBeEnabled();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(updateUserNote).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your draft is still here");
+  expect(body()).toHaveValue(edited.content);
+  expect(body()).not.toHaveAttribute("readonly");
+  click("Save note");
+  await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
+  expect(updateUserNote.mock.calls).toEqual([[edited.content, edited._id, 4], [edited.content, edited._id, 4]]);
 });
 
-test.each(["before", "after"])("an older session's response arriving %s the newer mutation cannot overwrite it or release its guard", async (order) => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({ userNotes: fixtures }).mockResolvedValueOnce({ userNotes: [] });
+test.each(["before", "after"])("older owner responses %s a newer save cannot expose notes or clear its guard", async order => {
+  const { rerender } = await showNotes();
   const oldCreation = deferred();
   const newCreation = deferred();
+  const own = { _id: "new-owner-note", title: "New owner draft", content: "Synthetic content" };
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: [] });
   createNote.mockReturnValueOnce(oldCreation.promise).mockReturnValueOnce(newCreation.promise);
-  const { rerender } = render(<App />);
-  await screen.findByRole("searchbox");
-  function submit(title) {
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: title } });
-    fireEvent.change(screen.getByLabelText("Content"), { target: { value: "Synthetic content" } });
-    fireEvent.submit(screen.getByRole("form", { name: "Create note" }));
-  }
-  submit("Old owner draft");
+  startNote();
+  click("Save note");
   useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Other synthetic owner" });
   rerender(<App />);
-  await screen.findByText(/No notes yet/);
-  submit("New owner draft");
-  if (order === "before") {
-    await act(async () => oldCreation.resolve({ notes: fixtures }));
-  }
-  expect(screen.queryByRole("heading", { name: "Travel plans" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Saving note" })).toBeDisabled();
+  await screen.findByText("No notes yet.");
+  startNote(own);
+  click("Save note");
+  if (order === "before") await act(async () => oldCreation.resolve({ notes: fixtures }));
+  expect(noteList().queryByRole("button", { name: "Travel plans" })).not.toBeInTheDocument();
+  expect(button("Saving…")).toBeDisabled();
   expect(createNote).toHaveBeenCalledTimes(2);
-  await act(async () => newCreation.resolve({ notes: [{ _id: "new-owner-note", title: "New owner draft", content: "Synthetic content" }] }));
-  if (order === "after") {
-    await act(async () => oldCreation.resolve({ notes: fixtures }));
-  }
-  expect(screen.queryByRole("heading", { name: "Travel plans" })).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "New owner draft" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save note" })).toBeEnabled();
+  await act(async () => newCreation.resolve({ notes: [own] }));
+  if (order === "after") await act(async () => oldCreation.resolve({ notes: fixtures }));
+  expect(noteList().queryByRole("button", { name: "Travel plans" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: own.title })).toBeVisible();
+  expect(status("Save status")).toHaveTextContent("Saved");
 });
 
-test('workspace forwards the same create key after an uncertain save and applies the replayed library', async () => {
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:fixtures});
-  const saved={_id:'synthetic-retry-note',title:'Retry draft',content:'Synthetic body'};
-  createNote.mockRejectedValueOnce(new Error('synthetic timeout after commit')).mockResolvedValueOnce({notes:[...fixtures,saved]});
-  render(<App />);
-  await screen.findByRole('searchbox');
-  fireEvent.change(screen.getByLabelText('Title'),{target:{value:saved.title}});
-  fireEvent.change(screen.getByLabelText('Content'),{target:{value:saved.content}});
-  fireEvent.submit(screen.getByRole('form',{name:'Create note'}));
-  await screen.findByRole('alert');
-  const first=createNote.mock.calls[0];
+test("workspace forwards the same create key after uncertainty and through a failed auth retry", async () => {
+  await showNotes();
+  createNote.mockRejectedValueOnce(new Error("response lost after commit"))
+    .mockRejectedValueOnce({ response: { status: 401, data: { message: "Authentication required" } } })
+    .mockResolvedValueOnce({ notes: [...fixtures, added] });
+  startNote();
+  click("Save note");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm the save");
+  const first = createNote.mock.calls[0];
   expect(first[2]).toMatch(/^\d{13}\.[a-f\d-]{36}$/i);
-  fireEvent.submit(screen.getByRole('form',{name:'Create note'}));
-  await screen.findByRole('heading',{name:saved.title});
-  expect(createNote.mock.calls).toEqual([first,first]);
-  expect(screen.getAllByRole('heading',{name:saved.title})).toHaveLength(1);
-  expect(screen.getByLabelText('Content')).toHaveValue('');
+  expect(title()).toHaveAttribute("readonly");
+  expect(body()).toHaveAttribute("readonly");
+  expect(body()).toHaveValue(added.content);
+  click("Save note");
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Your session expired"));
+  expect(body()).toHaveAttribute("readonly");
+  click("Save note");
+  expect(await screen.findByText("Note saved.")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: added.title })).not.toBeInTheDocument();
+  expect(createNote.mock.calls).toEqual([first, first, first]);
+  expect(noteList().getAllByRole("button", { name: added.title })).toHaveLength(1);
 });
 
+test("an uncertain create replay never guesses an identical note as the created note", async () => {
+  await showNotes();
+  const identicalOtherNote = { ...added, _id: "another-session-note" };
+  createNote.mockRejectedValueOnce(new Error("response lost after commit"))
+    .mockResolvedValueOnce({ notes: [...fixtures, identicalOtherNote] });
+  startNote();
+  click("Save note");
+  await screen.findByRole("alert");
+  click("Save note");
+  expect(await screen.findByText("Note saved.")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: added.title })).not.toBeInTheDocument();
+  expect(noteList().getByRole("button", { name: added.title })).toBeVisible();
+});
 
-test('stale delete submits the loaded revision, retains the library and explains recovery',async()=>{
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[{...fixtures[0],revision:7}]});
-  deleteUserNote.mockRejectedValueOnce({response:{status:409,data:{code:'NOTE_CONFLICT'}}});
-  const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button',{name:'Delete Travel plans'}));
-  expect(await screen.findByRole('alert')).toHaveTextContent('It was not deleted');
-  expect(deleteUserNote).toHaveBeenCalledWith('synthetic-a',7);
-  expect(screen.getByRole('heading',{name:'Travel plans'})).toBeVisible();
+test("same-title notes expose distinct bounded previews even with maximum whitespace content", async () => {
+  await showNotes([
+    { _id: "first", title: "Same title", content: "A" + " ".repeat(19998) + "Z" },
+    { _id: "second", title: "Same title", content: "A different note\nWith another line" },
+  ]);
+  const rows = noteList().getAllByRole("button", { name: "Same title" });
+  expect(rows[0]).toHaveAccessibleDescription("A");
+  expect(rows[1]).toHaveAccessibleDescription("A different note, With another line");
+  expect(rows[0].querySelector("span").textContent.length).toBeLessThanOrEqual(200);
+  type(body(), "Editing should not process unbounded previews");
+  expect(rows[0]).toHaveAccessibleDescription("A");
+});
+
+test("a definitive create rejection allows correction and gives the next save a fresh key", async () => {
+  await showNotes();
+  const corrected = { ...added, content: "Corrected draft" };
+  createNote.mockRejectedValueOnce({ response: { status: 409 } }).mockResolvedValueOnce({ notes: [...fixtures, corrected] });
+  startNote();
+  click("Save note");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t add the note");
+  expect(body()).not.toHaveAttribute("readonly");
+  type(body(), corrected.content);
+  click("Save note");
+  await screen.findByRole("heading", { name: added.title });
+  expect(createNote.mock.calls[1][1]).toBe(corrected.content);
+  expect(createNote.mock.calls[1][2]).not.toBe(createNote.mock.calls[0][2]);
+});
+
+test("blank and partial drafts never reach the create API", async () => {
+  await showNotes();
+  click("New note");
+  expect(button("Save note")).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "Create note" }));
+  type(body(), "Has content but no title");
+  click("Save note");
+  expect(screen.getByRole("alert")).toHaveTextContent("Add a title");
+  type(title(), "Has a title but no content");
+  type(body(), "  ");
+  click("Save note");
+  expect(screen.getByRole("alert")).toHaveTextContent("Write something");
+  expect(createNote).not.toHaveBeenCalled();
+});
+
+test("stale delete submits the loaded revision and keeps the note visible", async () => {
+  await showNotes([{ ...fixtures[0], revision: 7 }]);
+  deleteUserNote.mockRejectedValueOnce(conflict);
+  click("Delete note");
+  confirm("Delete note");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Delete didn’t go through");
+  expect(deleteUserNote).toHaveBeenCalledWith("synthetic-a", 7);
+  expect(screen.getByRole("heading", { name: "Travel plans" })).toBeVisible();
   expect(getAllUserNotes).toHaveBeenCalledTimes(1);
-  confirm.mockRestore();
 });
 
-
-test('workspace pins a stale edit to the loaded revision and preserves its unsaved content',async()=>{
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[{...fixtures[0],revision:4}]});
-  updateUserNote.mockRejectedValueOnce({response:{status:409,data:{code:'NOTE_CONFLICT'}}});
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button',{name:'Edit Travel plans'}));
-  const dialog=screen.getByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Content'),{target:{value:'Keep this private draft'}});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Save changes'}));
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Copy it');
-  expect(updateUserNote).toHaveBeenCalledWith('Keep this private draft','synthetic-a',4);
-  expect(within(dialog).getByLabelText('Content')).toHaveValue('Keep this private draft');
-  expect(screen.getByText('Book the train')).toBeInTheDocument();
-  expect(getAllUserNotes).toHaveBeenCalledTimes(1);
+test("a stale edit pins the loaded revision, leaves a selectable draft and prevents blind retry", async () => {
+  await showNotes([{ ...fixtures[0], revision: 4 }]);
+  updateUserNote.mockRejectedValueOnce(conflict);
+  await startConflict();
+  expect(screen.getByRole("alert")).toHaveTextContent("Compare the saved version");
+  expect(updateUserNote).toHaveBeenCalledWith("Retained owner draft", "synthetic-a", 4);
+  expect(body()).toHaveValue("Retained owner draft");
+  expect(body()).toHaveAttribute("readonly");
+  expect(body()).not.toBeDisabled();
+  expect(button("Save note")).toBeDisabled();
+  fireEvent.submit(screen.getByRole("form", { name: "Edit note" }));
+  expect(updateUserNote).toHaveBeenCalledOnce();
+  expect(getAllUserNotes).toHaveBeenCalledOnce();
 });
 
-test('reopening a successful edit starts with the saved content and new revision',async()=>{
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[{...fixtures[0],revision:4}]});
-  updateUserNote.mockResolvedValueOnce({notes:[{...fixtures[0],content:'Saved edit',revision:5}]}).mockResolvedValueOnce({notes:[{...fixtures[0],content:'Second edit',revision:6}]});
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button',{name:'Edit Travel plans'}));
-  let dialog=screen.getByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Content'),{target:{value:'Saved edit'}});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Save changes'}));
-  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole('button',{name:'Edit Travel plans'}));
-  dialog=screen.getByRole('dialog');
-  expect(within(dialog).getByLabelText('Content')).toHaveValue('Saved edit');
-  fireEvent.change(within(dialog).getByLabelText('Content'),{target:{value:'Second edit'}});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Save changes'}));
-  await waitFor(()=>expect(updateUserNote).toHaveBeenLastCalledWith('Second edit','synthetic-a',5));
+test("a second edit starts from the saved content and submits the new revision", async () => {
+  await showNotes([{ ...fixtures[0], revision: 4 }, fixtures[1]]);
+  const savedNote = { ...fixtures[0], content: "Saved edit", revision: 5 };
+  updateUserNote.mockResolvedValueOnce({ notes: [savedNote, fixtures[1]] })
+    .mockResolvedValueOnce({ notes: [{ ...savedNote, content: "Second edit", revision: 6 }, fixtures[1]] });
+  type(body(), savedNote.content);
+  click("Save note");
+  await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
+  click("Groceries");
+  click("Travel plans");
+  expect(body()).toHaveValue(savedNote.content);
+  type(body(), "Second edit");
+  click("Save note");
+  await waitFor(() => expect(updateUserNote).toHaveBeenLastCalledWith("Second edit", "synthetic-a", 5));
 });
 
-async function openConflictedDraft() {
-  fireEvent.click(await screen.findByRole('button',{name:'Edit Travel plans'}));
-  const dialog=screen.getByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Content'),{target:{value:'Retained owner draft'}});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Save changes'}));
-  await within(dialog).findByRole('alert');
-  return dialog;
-}
-
-test('comparison uses authenticated reads without replacing the library and saves only after explicit choice',async()=>{
-  authenticated();
-  const original={...fixtures[0],revision:4};
-  const latest={...original,title:'Remote title',content:'Remote content',revision:5};
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[original]}).mockResolvedValueOnce({userNotes:[latest]});
-  updateUserNote.mockRejectedValueOnce({response:{status:409,data:{code:'NOTE_CONFLICT'}}})
-    .mockResolvedValueOnce({notes:[{...latest,content:'Combined by owner',revision:6}]});
-  render(<App />);
-  const dialog=await openConflictedDraft();
-  fireEvent.click(within(dialog).getByRole('button',{name:'Compare latest saved note'}));
-  expect(await within(dialog).findByLabelText('Latest saved content')).toHaveValue('Remote content');
-  expect(screen.getByText('Book the train')).toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Content')).toHaveValue('Retained owner draft');
-  expect(updateUserNote).toHaveBeenCalledTimes(1);
+test("conflict comparison preserves the library, keeps the draft, and requires an explicit choice", async () => {
+  const original = { ...fixtures[0], revision: 4 };
+  const latest = { ...original, title: "Remote title", content: "Remote content", revision: 5 };
+  await showNotes([original]);
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: [latest] });
+  updateUserNote.mockRejectedValueOnce(conflict).mockResolvedValueOnce({
+    notes: [{ ...latest, content: "Combined by owner", revision: 6 }],
+  });
+  await startConflict();
+  click("Compare latest saved note");
+  const savedContent = await screen.findByLabelText("Latest saved content");
+  expect(savedContent).toHaveValue("Remote content");
+  expect(savedContent).toHaveAttribute("readonly");
+  expect(screen.getByRole("region", { name: "Latest saved note" })).toHaveTextContent("Remote title");
+  expect(noteList().getByRole("button", { name: original.title })).toHaveTextContent("Book the train");
+  expect(body()).toHaveValue("Retained owner draft");
+  expect(button("Save note")).toBeDisabled();
+  expect(updateUserNote).toHaveBeenCalledOnce();
   expect(getAllUserNotes.mock.calls[1][0].aborted).toBe(false);
-  fireEvent.click(within(dialog).getByRole('button',{name:'Continue editing my draft'}));
-  fireEvent.change(within(dialog).getByLabelText('Content'),{target:{value:'Combined by owner'}});
-  fireEvent.click(within(dialog).getByRole('button',{name:'Save changes'}));
-  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(updateUserNote).toHaveBeenLastCalledWith('Combined by owner','synthetic-a',5);
-  expect(screen.getByRole('heading',{name:'Remote title'})).toBeVisible();
-  expect(screen.getByText('Combined by owner')).toBeVisible();
+  click("Continue editing my draft");
+  expect(body()).toHaveFocus();
+  expect(body()).not.toHaveAttribute("readonly");
+  expect(updateUserNote).toHaveBeenCalledOnce();
+  type(body(), "Combined by owner");
+  click("Save note");
+  expect(await screen.findByRole("heading", { name: "Remote title" })).toBeVisible();
+  expect(updateUserNote).toHaveBeenLastCalledWith("Combined by owner", "synthetic-a", 5);
+});
+
+test("a second conflict locks the current draft and requires a fresh comparison", async () => {
+  const original = { ...fixtures[0], revision: 4 };
+  await showNotes([original]);
+  getAllUserNotes.mockResolvedValueOnce({ userNotes: [{ ...original, content: "Remote edit", revision: 5 }] })
+    .mockResolvedValueOnce({ userNotes: [{ ...original, content: "Even newer edit", revision: 6 }] });
+  updateUserNote.mockRejectedValue(conflict);
+  await startConflict();
+  click("Compare latest saved note");
+  await screen.findByLabelText("Latest saved content");
+  click("Continue editing my draft");
+  type(body(), "Manually combined changes");
+  click("Save note");
+  await waitFor(() => expect(button("Save note")).toBeDisabled());
+  expect(body()).toHaveValue("Manually combined changes");
+  expect(screen.queryByLabelText("Latest saved content")).not.toBeInTheDocument();
+  click("Compare latest saved note");
+  expect(await screen.findByLabelText("Latest saved content")).toHaveValue("Even newer edit");
+  expect(updateUserNote).toHaveBeenLastCalledWith("Manually combined changes", "synthetic-a", 5);
+  expect(button("Save note")).toBeDisabled();
 });
 
 test.each([
-  ['deleted',{userNotes:[]},/no longer available/],
-  ['malformed revision',{userNotes:[{...fixtures[0],revision:-1}]},/could not be loaded/],
-  ['malformed content',{userNotes:[{...fixtures[0],content:null,revision:5}]},/could not be loaded/],
-  ['malformed library',{userNotes:null},/could not be loaded/],
-])('a %s comparison keeps the workspace and draft intact',async(label,response,message)=>{
-  authenticated();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[{...fixtures[0],revision:4}]}).mockResolvedValueOnce(response);
-  updateUserNote.mockRejectedValueOnce({response:{status:409,data:{code:'NOTE_CONFLICT'}}});
-  render(<App />);const dialog=await openConflictedDraft();
-  fireEvent.click(within(dialog).getByRole('button',{name:'Compare latest saved note'}));
-  await within(dialog).findByText(message);
-  expect(within(dialog).getByLabelText('Content')).toHaveValue('Retained owner draft');
-  expect(within(dialog).getByRole('button',{name:'Save changes'})).toBeDisabled();
-  expect(screen.getByText('Book the train')).toBeInTheDocument();
-  expect(updateUserNote).toHaveBeenCalledTimes(1);
+  ["deleted", { userNotes: [] }, /no longer available/],
+  ["malformed revision", { userNotes: [{ ...fixtures[0], revision: -1 }] }, /could not be loaded/],
+  ["malformed content", { userNotes: [{ ...fixtures[0], content: null, revision: 5 }] }, /could not be loaded/],
+  ["malformed library", { userNotes: null }, /could not be loaded/],
+])("a %s comparison keeps the workspace and draft intact", async (_label, response, message) => {
+  await showNotes([{ ...fixtures[0], revision: 4 }]);
+  getAllUserNotes.mockResolvedValueOnce(response);
+  updateUserNote.mockRejectedValueOnce(conflict);
+  await startConflict();
+  click("Compare latest saved note");
+  await screen.findByText(message);
+  expect(body()).toHaveValue("Retained owner draft");
+  expect(button("Save note")).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Continue editing my draft" })).not.toBeInTheDocument();
+  expect(updateUserNote).toHaveBeenCalledOnce();
 });
 
-test('an old-session comparison is cancelled and cannot expose the previous owner snapshot',async()=>{
-  authenticated();const comparison=deferred();
-  getAllUserNotes.mockResolvedValueOnce({userNotes:[{...fixtures[0],revision:4}]}).mockReturnValueOnce(comparison.promise)
-    .mockResolvedValueOnce({userNotes:[]});
-  updateUserNote.mockRejectedValueOnce({response:{status:409,data:{code:'NOTE_CONFLICT'}}});
-  const {rerender}=render(<App />);const dialog=await openConflictedDraft();
-  fireEvent.click(within(dialog).getByRole('button',{name:'Compare latest saved note'}));
-  const signal=getAllUserNotes.mock.calls[1][0];
-  useAuth.mockReturnValue({status:'authenticated',isLoggedIn:true,username:'Different synthetic owner'});
-  rerender(<App />);
-  await screen.findByText(/No notes yet/);
+test("a failed comparison can be retried explicitly while the draft stays locked", async () => {
+  await showNotes([{ ...fixtures[0], revision: 4 }]);
+  getAllUserNotes.mockRejectedValueOnce(new Error("Synthetic outage")).mockResolvedValueOnce({ userNotes: [] });
+  updateUserNote.mockRejectedValueOnce(conflict);
+  await startConflict();
+  click("Compare latest saved note");
+  await screen.findByText(/latest note could not be loaded/);
+  expect(body()).toHaveValue("Retained owner draft");
+  click("Compare latest saved note");
+  await screen.findByText(/no longer available/);
+  expect(body()).toHaveValue("Retained owner draft");
+  expect(button("Save note")).toBeDisabled();
+});
+
+test.each(["switching notes", "unmounting", "changing owners"])("comparison blocks duplicate reads and aborts when %s", async action => {
+  const view = await showNotes([{ ...fixtures[0], revision: 4 }, fixtures[1]]);
+  const comparison = deferred();
+  getAllUserNotes.mockReturnValueOnce(comparison.promise).mockResolvedValueOnce({ userNotes: [] });
+  updateUserNote.mockRejectedValueOnce(conflict);
+  await startConflict();
+  click("Compare latest saved note");
+  expect(button("Loading latest note…")).toBeDisabled();
+  click("Loading latest note…");
+  expect(getAllUserNotes).toHaveBeenCalledTimes(2);
+  const signal = getAllUserNotes.mock.calls[1][0];
+  if (action === "switching notes") {
+    click("Groceries");
+    confirm("Discard changes");
+  } else if (action === "unmounting") {
+    view.unmount();
+  } else {
+    useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Different owner" });
+    view.rerender(<App />);
+    await screen.findByText("No notes yet.");
+  }
   expect(signal.aborted).toBe(true);
-  await act(async()=>comparison.resolve({userNotes:[{...fixtures[0],content:'Private previous-owner content',revision:5}]}));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.queryByDisplayValue('Private previous-owner content')).not.toBeInTheDocument();
-  expect(screen.queryByText('Book the train')).not.toBeInTheDocument();
+  await act(async () => comparison.resolve({ userNotes: [{ ...fixtures[0], content: "Private old content", revision: 5 }] }));
+  expect(screen.queryByDisplayValue("Private old content")).not.toBeInTheDocument();
+});
+
+test("going back to the list keeps or discards a new draft according to the user's choice", async () => {
+  await showNotes();
+  startNote();
+  click("Back to all notes");
+  expect(screen.getByRole("dialog")).toHaveAccessibleName("Discard unsaved changes?");
+  confirm("Keep editing");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(title()).toHaveValue(added.title);
+  expect(body()).toHaveValue(added.content);
+  click("Back to all notes");
+  confirm("Discard changes");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByRole("searchbox")).toHaveFocus();
+  expect(createNote).not.toHaveBeenCalled();
+  expect(screen.queryByRole("form", { name: "Create note" })).not.toBeInTheDocument();
+});
+
+test("choosing another note warns and never autosaves the current edit", async () => {
+  await showNotes();
+  type(body(), "Stay in this note");
+  click("Groceries");
+  confirm("Keep editing");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(body()).toHaveValue("Stay in this note");
+  click("Groceries");
+  confirm("Discard changes");
+  expect(await screen.findByRole("heading", { name: "Groceries" })).toBeVisible();
+  expect(body()).toHaveValue("Buy TRAIL mix");
+  expect(updateUserNote).not.toHaveBeenCalled();
+});
+
+test("a reload warns while an unsaved draft exists and stops warning after a save", async () => {
+  await showNotes();
+  updateUserNote.mockResolvedValueOnce({ notes: [{ ...fixtures[0], content: "New body" }, ...fixtures.slice(1)] });
+  type(body(), "New body");
+  const unsaved = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unsaved);
+  expect(unsaved.defaultPrevented).toBe(true);
+  click("Save note");
+  await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
+  const saved = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(saved);
+  expect(saved.defaultPrevented).toBe(false);
+});
+
+test("canceling delete keeps the note and sends no request", async () => {
+  await showNotes();
+  click("Delete note");
+  expect(screen.getByRole("dialog", { name: "Delete this note?" })).toBeVisible();
+  confirm("Keep note");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(body()).toHaveValue(fixtures[0].content);
+  expect(deleteUserNote).not.toHaveBeenCalled();
 });
 
 const folioFixtures = [
@@ -412,18 +574,18 @@ const folioFixtures = [
 ];
 
 async function traceInterview() {
-  fireEvent.click(await screen.findByRole("button", { name: "Trace an idea from Launch outline" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Find related passages from Launch outline" }));
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Interview record" }));
   fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
   return screen.getByRole("region", { name: "Sources" });
 }
 
-test("trace verifies and highlights an exact saved passage, leaves a creation draft intact and preserves pins across views", async () => {
+test("trace verifies and highlights an exact saved passage, leaves the note draft intact and preserves pins across views", async () => {
   authenticated();
   getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
   render(<App />);
-  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Unsaved launch draft" } });
+  fireEvent.change(await screen.findByLabelText("Content"), { target: { value: "Unsaved launch draft" } });
   const sources = await traceInterview();
   expect(within(sources).getAllByRole("heading", { level: 3 })).toHaveLength(1);
   expect(within(sources).getByText("Matched words: five, customers, pilot")).toBeVisible();
@@ -432,9 +594,9 @@ test("trace verifies and highlights an exact saved passage, leaves a creation dr
   const original = await screen.findByRole("region", { name: "Interview record" });
   expect(within(original).getByText("Five customers volunteered for the pilot.").tagName).toBe("MARK");
   expect(within(original).getByRole("heading")).toHaveFocus();
-  fireEvent.click(screen.getByRole("button", { name: "Notes" }));
-  expect(screen.getByLabelText("Title")).toHaveValue("Unsaved launch draft");
-  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  fireEvent.click(screen.getByRole("button", { name: "All notes" }));
+  expect(screen.getByLabelText("Content")).toHaveValue("Unsaved launch draft");
+  fireEvent.click(screen.getByRole("button", { name: "Find in notes" }));
   expect(screen.getByRole("button", { name: "Remove pin" })).toBeVisible();
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
 });
@@ -485,7 +647,7 @@ test.each([
   await act(async () => refresh.resolve({ userNotes: folioFixtures }));
   if (replacement.isLoggedIn) {
     await screen.findByText(/No notes yet/);
-    fireEvent.click(screen.getByRole("button", { name: "Research" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find in notes" }));
     expect(screen.getByText("Pin passages you want to compare.")).toBeVisible();
   }
   expect(screen.queryByText("Original saved note")).not.toBeInTheDocument();
@@ -502,7 +664,7 @@ test("replacing a search cancels an in-flight source open and ignores its late r
   const sources = await traceInterview();
   fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
   const signal = getAllUserNotes.mock.calls[1][0];
-  fireEvent.change(screen.getByLabelText("Question or keywords"), { target: { value: "satellites" } });
+  fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: "satellites" } });
   fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
   expect(signal.aborted).toBe(true);
   await act(async () => refresh.resolve({ userNotes: folioFixtures }));
@@ -516,8 +678,8 @@ test("research source refresh cannot introduce an unrelated ID into an already m
     .mockResolvedValueOnce({ userNotes: [...folioFixtures, { _id: "unseen", title: "Unseen source", content: "pilot" }] });
   render(<App />);
   await traceInterview();
-  fireEvent.click(screen.getByRole("button", { name: "Refresh research sources" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh research sources" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Refresh notes" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Refresh notes" })).toBeEnabled());
   fireEvent.click(screen.getByText("1 selected note", { selector: "summary" }));
   expect(screen.queryByRole("checkbox", { name: "Unseen source" })).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: "Interview record" })).toBeChecked();
@@ -527,15 +689,15 @@ test("the submitted question titles the folio and an evidence citation focuses i
   authenticated();
   getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Trace an idea from Launch outline" }));
-  expect(screen.getByRole("heading", { name: "Research Folio", level: 1 })).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "Find related passages from Launch outline" }));
+  expect(screen.getByRole("heading", { name: "Find in notes", level: 1 })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Select notes" }));
   expect(screen.getByText("0 selected notes", { selector: "summary" })).toHaveFocus();
   fireEvent.click(screen.getByRole("checkbox", { name: "Interview record" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Staffing" }));
-  const questionInput = screen.getByLabelText("Question or keywords");
+  const questionInput = screen.getByLabelText("Words to find");
   fireEvent.change(questionInput, { target: { value: "Did we commit to launching the pilot?" } });
-  fireEvent.submit(screen.getByRole("form", { name: "Find evidence" }));
+  fireEvent.submit(screen.getByRole("form", { name: "Find passages" }));
   const title = screen.getByRole("heading", { name: questionInput.value, level: 1 });
   expect(title).toHaveFocus();
   fireEvent.change(questionInput, { target: { value: "Where is staffing listed?" } });
@@ -544,8 +706,8 @@ test("the submitted question titles the folio and an evidence citation focuses i
   const evidence = screen.getByRole("region", { name: "2 passages found by keyword" });
   fireEvent.click(within(evidence).getByRole("link", { name: /Source \d: Interview record/ }));
   expect(screen.getByRole("heading", { name: "Interview record" })).toHaveFocus();
-  fireEvent.click(screen.getByRole("button", { name: "Write conclusion" }));
-  expect(screen.getByLabelText("Private draft · this session only")).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Write a summary" }));
+  expect(screen.getByRole("textbox", { name: "Your summary" })).toHaveFocus();
 });
 
 test("a 401 verification rechecks auth and hides source text and titles", async () => {
@@ -569,23 +731,21 @@ test("a disjoint library pauses research without touching a dirty Notes draft", 
   getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
     .mockResolvedValueOnce({ userNotes: [{ _id: "replacement", title: "Replacement source", content: "pilot" }] });
   render(<App />);
-  fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Unsaved launch draft" } });
-  fireEvent.change(screen.getByLabelText("Content"), { target: { value: "Keep my research notes." } });
+  fireEvent.change(await screen.findByLabelText("Content"), { target: { value: "Keep my research notes." } });
   const sources = await traceInterview();
   fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
-  fireEvent.change(screen.getByLabelText("Private draft · this session only"), { target: { value: "My prior conclusion" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Your summary" }), { target: { value: "My prior conclusion" } });
   fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("before reloading the page");
   expect(screen.queryByRole("region", { name: "Sources" })).not.toBeInTheDocument();
   expect(screen.queryByDisplayValue("My prior conclusion")).not.toBeInTheDocument();
   expect(screen.queryByText("Replacement source")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Return to Notes" }));
-  expect(screen.getByLabelText("Title")).toHaveValue("Unsaved launch draft");
+  fireEvent.click(screen.getByRole("button", { name: "Return to notes" }));
   expect(screen.getByLabelText("Content")).toHaveValue("Keep my research notes.");
-  fireEvent.click(screen.getByRole("button", { name: "Research" }));
-  expect(screen.getByRole("alert")).toHaveTextContent("Research is paused");
+  fireEvent.click(screen.getByRole("button", { name: "Find in notes" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Find in notes is paused");
   expect(screen.queryByRole("button", { name: "Remove pin" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Refresh research sources" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Refresh notes" })).not.toBeInTheDocument();
   expect(refreshAuth).not.toHaveBeenCalled();
   expect(createNote).not.toHaveBeenCalled();
   expect(updateUserNote).not.toHaveBeenCalled();
