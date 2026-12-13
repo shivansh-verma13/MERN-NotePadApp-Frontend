@@ -5,7 +5,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SearchIcon from "@mui/icons-material/Search";
 import { getAllUserNotes } from "../helpers/api-communicators";
 import { anchorKey, findEvidence, paragraphs, sourceStatus } from "../helpers/evidence";
-import ResearchConsent from "./ResearchConsent";
+import ResearchConsent, { useResearchMode } from "./ResearchConsent";
 import "./ResearchFolio.css";
 
 const unavailableMessages = {
@@ -28,6 +28,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
   const [paragraphIndex, setParagraphIndex] = useState("0");
   const [selectedText, setSelectedText] = useState("");
   const [selection, setSelection] = useState([]);
+  const researchMode = useResearchMode(active, recheckSession);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState(null);
   const [pins, setPins] = useState([]);
@@ -374,7 +375,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
           })}</ul>}
         </section>
       </div>
-      {active && <ResearchConsent question={query.trim()} pins={researchPins} recheckSession={recheckSession}
+      {active && <ResearchConsent mode={researchMode} question={query.trim()} pins={researchPins} recheckSession={recheckSession}
         contextKey={JSON.stringify([query, sourceId, selectedIds, researchPins.map(anchorKey)])}
         sourceAction={anchor => sourceAction(anchor, statusFor(anchor))} />}
     </main>

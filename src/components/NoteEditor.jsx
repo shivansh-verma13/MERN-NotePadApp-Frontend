@@ -1,11 +1,13 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import SearchIcon from "@mui/icons-material/Search";
+import PdfSources from "./PdfSources";
+import { appendNoteText } from "../helpers/pdf-note.js";
 
 export default function NoteEditor({
   draft, setDraft, dirty, saved, busy, mutation, error, deleteError,
   createUncertain, conflict, comparison, onCompare, onContinue,
-  titleRef, bodyRef, onBack, onSave, onDelete, onTrace,
+  titleRef, bodyRef, onBack, onSave, onDelete, onTrace, active, recheckSession,
 }) {
   const isNew = !draft.noteId;
   const change = event => {
@@ -65,6 +67,13 @@ export default function NoteEditor({
         <button type="button" className="bright-secondary" onClick={onContinue} disabled={busy}>Continue editing my draft</button>
       </> : <p role="status">Review both versions before saving.</p>}
     </section>}
+    <PdfSources key={draft.noteId ?? "new"} draft={draft} active={active}
+      locked={busy || conflict || createUncertain} bodyRef={bodyRef} recheckSession={recheckSession}
+      onInsert={(text, title) => setDraft(previous => ({
+        ...previous,
+        title: !previous.noteId && !previous.title.trim() && title ? title : previous.title,
+        content: appendNoteText(previous.content, text),
+      }))} />
     <label className="bright-visually-hidden" htmlFor="bright-note-body">Content</label>
     <textarea className="bright-body" id="bright-note-body" name="content" ref={bodyRef}
       value={draft.content} onChange={change} placeholder="Start writing…" maxLength={20000}

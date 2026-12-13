@@ -1,6 +1,6 @@
 # Vite build/dev and static hosting contract
 
-Use Node 22.12+ on the Node 22 line, or Node 24+. CI continues using Node 22. Run `npm ci`, `npm start` (or `npm run dev`) and open `http://localhost:3000`. The server binds only to loopback and fails if port 3000 is occupied, preserving the backend's exact-origin default rather than silently choosing another port.
+Use Node 22.13+ on the Node 22 line, or Node 24+. CI continues using Node 22. Run `npm ci`, `npm start` (or `npm run dev`) and open `http://localhost:3000`. The server binds only to loopback and fails if port 3000 is occupied, preserving the backend's exact-origin default rather than silently choosing another port.
 
 The original public `REACT_APP_API_URL` setting is retained in `.env.local` or the build environment. Its default remains `/notepad`. This is public configuration, never a credential. Vite loads and defines only that exact setting; automatic `VITE_*` exposure is disabled. Vite supplies defined globals through its client bootstrap during development and statically replaces them in production. Restart/rebuild after changing configuration. Root-relative public images and CSS keep their original URLs; the JSX entrypoint is now `src/index.jsx` and root `index.html`.
 

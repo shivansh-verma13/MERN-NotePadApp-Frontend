@@ -4,7 +4,7 @@ The paired upgrade/notes-v1 branches must be released together. Existing note en
 
 ## Local setup
 
-1. Use Node 22.12+ on the Node 22 line, or Node 24+, and npm ci in both repositories.
+1. Use Node 22.13+ on the Node 22 line, or Node 24+, and npm ci in both repositories.
 2. Backend: copy .env.example to ignored .env and generate two independent random values of at least 32 characters for JWT_SECRET and COOKIE_SECRET. Use only a new local synthetic database. Never copy existing hosted credentials here. FRONTEND_ORIGINS defaults to http://localhost:3000 outside production; configure it explicitly when using another frontend port. PORT defaults to 4040. Run npm start with a running local MongoDB.
 3. Frontend: copy .env.example to ignored .env.local for the separate local API at http://localhost:4040/notepad, then npm start. With no override it uses /notepad on the current origin, which requires a reverse proxy. REACT_APP_API_URL is public build configuration, never a secret. Restart/rebuild after changing it. Requests include cookies, the write header and a 15-second timeout.
 4. Register a synthetic account, create/edit a note, reload /notes, log out, then log in and delete the synthetic note. Session checking must finish before redirecting or fetching notes. Server errors offer a retry; an actual 401 means signed out.
