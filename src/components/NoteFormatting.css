@@ -1,0 +1,66 @@
+.bright-format-bar {
+  display: flex;
+  align-items: center;
+  gap: .18rem;
+  padding: .25rem var(--bright-panel-space);
+  border-block-end: 1px solid var(--bright-line);
+  color: var(--bright-muted);
+  background: var(--bright-white);
+}
+
+.bright-format-bar button {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: .4rem;
+  padding: .35rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bright-format-bar button:not(:disabled):hover,
+.bright-format-bar button[aria-pressed="true"] {
+  color: var(--bright-accent);
+  background: var(--bright-selection);
+}
+
+.bright-format-bar button:focus-visible { outline: 2px solid var(--bright-focus); outline-offset: 1px; }
+.bright-format-bar button:disabled { opacity: .45; cursor: default; }
+.bright-format-color { position: relative; padding-inline-start: .25rem; border-inline-start: 1px solid var(--bright-line); }
+.bright-format-color-trigger > span { position: absolute; bottom: .47rem; width: .8rem; height: .16rem; border-radius: .15rem; }
+.bright-format-palette {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + .35rem);
+  inset-inline-start: .25rem;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  padding: .25rem;
+  gap: .1rem;
+  border: 1px solid var(--bright-line);
+  border-radius: .55rem;
+  background: var(--bright-white);
+  box-shadow: 0 .4rem 1.4rem rgb(22 36 30 / 12%);
+}
+
+.bright-color-swatch { display: block; width: 1rem; height: 1rem; border-radius: 50%; }
+.bright-format-palette button[aria-pressed="true"] .bright-color-swatch { outline: 1px solid currentColor; outline-offset: 3px; }
+
+.bright-rich-body { display: flex; flex: 1; min-width: 0; }
+.bright-rich-body .bright-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bright-rich-body .bright-body p { margin: 0; }
+.bright-rich-body .bright-body[data-empty]::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--bright-muted);
+}
+
+@media (pointer: coarse) {
+  .bright-format-bar button { min-width: 2.75rem; min-height: 2.75rem; }
+}

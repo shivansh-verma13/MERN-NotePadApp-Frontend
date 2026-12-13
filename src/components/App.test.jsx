@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import App from "./App";
+import { noteDocument, readNoteDocument } from "../helpers/note-formatting";
 import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 
@@ -19,6 +20,12 @@ vi.mock("react-router-dom", () => ({
   useBlocker: () => ({ state: "unblocked" }),
 }));
 
+beforeAll(() => {
+  // jsdom does not implement the range geometry used to scroll to selections.
+  Range.prototype.getClientRects = () => [];
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
+
 afterEach(() => vi.resetAllMocks());
 
 const fixtures = [
@@ -35,7 +42,10 @@ const noteList = () => within(screen.getByRole("list", { name: "Your notes" }));
 const body = () => screen.getByLabelText("Content", { exact: true });
 const title = () => screen.getByLabelText("Title", { exact: true });
 const click = name => fireEvent.click(button(name));
-const type = (field, value) => fireEvent.change(field, { target: { value } });
+const type = (field, value) => {
+  if (field.editor) act(() => field.editor.commands.setContent(noteDocument(value)));
+  else fireEvent.change(field, { target: { value } });
+};
 
 function authenticated() {
   useAuth.mockReturnValue({ status: "authenticated", isLoggedIn: true, username: "Synthetic owner" });
@@ -195,7 +205,7 @@ test("a delayed create rejects duplicate saves and overlapping note actions, wit
   fireEvent.submit(form);
   fireEvent.submit(form);
   expect(createNote).toHaveBeenCalledTimes(1);
-  expect(body()).toHaveValue("Expenses");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Expenses");
   expect(button("Saving…")).toBeDisabled();
   expect(button("New note")).toBeDisabled();
   expect(button("Travel plans")).toBeDisabled();
@@ -222,12 +232,12 @@ test("a pending delete blocks opening other notes and a failure keeps the draft"
   expect(newNote).toBeDisabled();
   expect(anotherNote).toBeDisabled();
   expect(saveNote).toBeDisabled();
-  fireEvent.submit(body().form);
+  fireEvent.submit(body().closest("form"));
   expect(updateUserNote).not.toHaveBeenCalled();
   expect(deleteUserNote).toHaveBeenCalledTimes(1);
   await act(async () => deletion.reject(new Error("Synthetic outage")));
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm the delete");
-  expect(body()).toHaveValue("Keep this draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Keep this draft");
   expect(button("Save note")).toBeEnabled();
   click("Delete note");
   confirm("Delete note");
@@ -250,8 +260,8 @@ test("pending edits block overlapping writes and failed updates can retry with t
   expect(updateUserNote).toHaveBeenCalledTimes(1);
   await act(async () => editing.reject(new Error("Synthetic outage")));
   expect(await screen.findByRole("alert")).toHaveTextContent("Your draft is still here");
-  expect(body()).toHaveValue(edited.content);
-  expect(body()).not.toHaveAttribute("readonly");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(edited.content);
+  expect(body()).toHaveAttribute("aria-readonly", "false");
   click("Save note");
   await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
   expect(updateUserNote.mock.calls).toEqual([[edited.content, edited._id, 4], [edited.content, edited._id, 4]]);
@@ -293,11 +303,11 @@ test("workspace forwards the same create key after uncertainty and through a fai
   const first = createNote.mock.calls[0];
   expect(first[2]).toMatch(/^\d{13}\.[a-f\d-]{36}$/i);
   expect(title()).toHaveAttribute("readonly");
-  expect(body()).toHaveAttribute("readonly");
-  expect(body()).toHaveValue(added.content);
+  expect(body()).toHaveAttribute("aria-readonly", "true");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(added.content);
   click("Save note");
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Your session expired"));
-  expect(body()).toHaveAttribute("readonly");
+  expect(body()).toHaveAttribute("aria-readonly", "true");
   click("Save note");
   expect(await screen.findByText("Note saved.")).toBeVisible();
   expect(screen.queryByRole("heading", { name: added.title })).not.toBeInTheDocument();
@@ -339,7 +349,7 @@ test("a definitive create rejection allows correction and gives the next save a 
   startNote();
   click("Save note");
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t add the note");
-  expect(body()).not.toHaveAttribute("readonly");
+  expect(body()).toHaveAttribute("aria-readonly", "false");
   type(body(), corrected.content);
   click("Save note");
   await screen.findByRole("heading", { name: added.title });
@@ -379,8 +389,8 @@ test("a stale edit pins the loaded revision, leaves a selectable draft and preve
   await startConflict();
   expect(screen.getByRole("alert")).toHaveTextContent("Compare the saved version");
   expect(updateUserNote).toHaveBeenCalledWith("Retained owner draft", "synthetic-a", 4);
-  expect(body()).toHaveValue("Retained owner draft");
-  expect(body()).toHaveAttribute("readonly");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
+  expect(body()).toHaveAttribute("aria-readonly", "true");
   expect(body()).not.toBeDisabled();
   expect(button("Save note")).toBeDisabled();
   fireEvent.submit(screen.getByRole("form", { name: "Edit note" }));
@@ -398,7 +408,7 @@ test("a second edit starts from the saved content and submits the new revision",
   await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
   click("Groceries");
   click("Travel plans");
-  expect(body()).toHaveValue(savedNote.content);
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(savedNote.content);
   type(body(), "Second edit");
   click("Save note");
   await waitFor(() => expect(updateUserNote).toHaveBeenLastCalledWith("Second edit", "synthetic-a", 5));
@@ -419,13 +429,13 @@ test("conflict comparison preserves the library, keeps the draft, and requires a
   expect(savedContent).toHaveAttribute("readonly");
   expect(screen.getByRole("region", { name: "Latest saved note" })).toHaveTextContent("Remote title");
   expect(noteList().getByRole("button", { name: original.title })).toHaveTextContent("Book the train");
-  expect(body()).toHaveValue("Retained owner draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   expect(button("Save note")).toBeDisabled();
   expect(updateUserNote).toHaveBeenCalledOnce();
   expect(getAllUserNotes.mock.calls[1][0].aborted).toBe(false);
   click("Continue editing my draft");
   expect(body()).toHaveFocus();
-  expect(body()).not.toHaveAttribute("readonly");
+  expect(body()).toHaveAttribute("aria-readonly", "false");
   expect(updateUserNote).toHaveBeenCalledOnce();
   type(body(), "Combined by owner");
   click("Save note");
@@ -446,7 +456,7 @@ test("a second conflict locks the current draft and requires a fresh comparison"
   type(body(), "Manually combined changes");
   click("Save note");
   await waitFor(() => expect(button("Save note")).toBeDisabled());
-  expect(body()).toHaveValue("Manually combined changes");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Manually combined changes");
   expect(screen.queryByLabelText("Latest saved content")).not.toBeInTheDocument();
   click("Compare latest saved note");
   expect(await screen.findByLabelText("Latest saved content")).toHaveValue("Even newer edit");
@@ -466,7 +476,7 @@ test.each([
   await startConflict();
   click("Compare latest saved note");
   await screen.findByText(message);
-  expect(body()).toHaveValue("Retained owner draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   expect(button("Save note")).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Continue editing my draft" })).not.toBeInTheDocument();
   expect(updateUserNote).toHaveBeenCalledOnce();
@@ -479,10 +489,10 @@ test("a failed comparison can be retried explicitly while the draft stays locked
   await startConflict();
   click("Compare latest saved note");
   await screen.findByText(/latest note could not be loaded/);
-  expect(body()).toHaveValue("Retained owner draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   click("Compare latest saved note");
   await screen.findByText(/no longer available/);
-  expect(body()).toHaveValue("Retained owner draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   expect(button("Save note")).toBeDisabled();
 });
 
@@ -520,7 +530,7 @@ test("going back to the list keeps or discards a new draft according to the user
   confirm("Keep editing");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(title()).toHaveValue(added.title);
-  expect(body()).toHaveValue(added.content);
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(added.content);
   click("Back to all notes");
   confirm("Discard changes");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -535,11 +545,11 @@ test("choosing another note warns and never autosaves the current edit", async (
   click("Groceries");
   confirm("Keep editing");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(body()).toHaveValue("Stay in this note");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Stay in this note");
   click("Groceries");
   confirm("Discard changes");
   expect(await screen.findByRole("heading", { name: "Groceries" })).toBeVisible();
-  expect(body()).toHaveValue("Buy TRAIL mix");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Buy TRAIL mix");
   expect(updateUserNote).not.toHaveBeenCalled();
 });
 
@@ -563,7 +573,7 @@ test("canceling delete keeps the note and sends no request", async () => {
   expect(screen.getByRole("dialog", { name: "Delete this note?" })).toBeVisible();
   confirm("Keep note");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(body()).toHaveValue(fixtures[0].content);
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(fixtures[0].content);
   expect(deleteUserNote).not.toHaveBeenCalled();
 });
 
@@ -585,7 +595,7 @@ test("trace verifies and highlights an exact saved passage, leaves the note draf
   authenticated();
   getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
   render(<App />);
-  fireEvent.change(await screen.findByLabelText("Content"), { target: { value: "Unsaved launch draft" } });
+  type(await screen.findByLabelText("Content"), "Unsaved launch draft");
   const sources = await traceInterview();
   expect(within(sources).getAllByRole("heading", { level: 3 })).toHaveLength(1);
   expect(within(sources).getByText("Matched words: five, customers, pilot")).toBeVisible();
@@ -595,7 +605,7 @@ test("trace verifies and highlights an exact saved passage, leaves the note draf
   expect(within(original).getByText("Five customers volunteered for the pilot.").tagName).toBe("MARK");
   expect(within(original).getByRole("heading")).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "All notes" }));
-  expect(screen.getByLabelText("Content")).toHaveValue("Unsaved launch draft");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Unsaved launch draft");
   fireEvent.click(screen.getByRole("button", { name: "Find in notes" }));
   expect(screen.getByRole("button", { name: "Remove pin" })).toBeVisible();
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
@@ -731,7 +741,7 @@ test("a disjoint library pauses research without touching a dirty Notes draft", 
   getAllUserNotes.mockReset().mockResolvedValueOnce({ userNotes: folioFixtures })
     .mockResolvedValueOnce({ userNotes: [{ _id: "replacement", title: "Replacement source", content: "pilot" }] });
   render(<App />);
-  fireEvent.change(await screen.findByLabelText("Content"), { target: { value: "Keep my research notes." } });
+  type(await screen.findByLabelText("Content"), "Keep my research notes.");
   const sources = await traceInterview();
   fireEvent.click(within(sources).getByRole("button", { name: "Pin quote" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Your summary" }), { target: { value: "My prior conclusion" } });
@@ -741,7 +751,7 @@ test("a disjoint library pauses research without touching a dirty Notes draft", 
   expect(screen.queryByDisplayValue("My prior conclusion")).not.toBeInTheDocument();
   expect(screen.queryByText("Replacement source")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Return to notes" }));
-  expect(screen.getByLabelText("Content")).toHaveValue("Keep my research notes.");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe("Keep my research notes.");
   fireEvent.click(screen.getByRole("button", { name: "Find in notes" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Find in notes is paused");
   expect(screen.queryByRole("button", { name: "Remove pin" })).not.toBeInTheDocument();
@@ -751,4 +761,32 @@ test("a disjoint library pauses research without touching a dirty Notes draft", 
   expect(updateUserNote).not.toHaveBeenCalled();
   expect(deleteUserNote).not.toHaveBeenCalled();
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
+});
+
+test("formatting saves with exact text offsets and survives reopening a note", async () => {
+  const formatted = { ...fixtures[0], revision: 1, formatting: [
+    { start: 0, end: 4, bold: true, italic: true, underline: true, color: "#205c49" },
+  ] };
+  updateUserNote.mockResolvedValueOnce({ notes: [formatted, ...fixtures.slice(1)] });
+  await showNotes();
+  act(() => body().editor.commands.setTextSelection({ from: 1, to: 5 }));
+  click("Bold");
+  click("Italic");
+  click("Underline");
+  click("Text color");
+  click("Forest");
+
+  await waitFor(() => expect(button("Save note")).toBeEnabled());
+  click("Save note");
+  await waitFor(() => expect(updateUserNote).toHaveBeenCalledWith(formatted.content, formatted._id, 0, formatted.formatting));
+  await waitFor(() => expect(status("Save status")).toHaveTextContent("Saved"));
+
+  fireEvent.click(noteList().getByRole("button", { name: fixtures[1].title }));
+  fireEvent.click(noteList().getByRole("button", { name: fixtures[0].title }));
+  const styled = body().querySelector('span[data-note-color="#205c49"]');
+  expect(styled).toHaveTextContent("Book");
+  expect(body().querySelector("strong")).toHaveTextContent("Book");
+  expect(body().querySelector("em")).toHaveTextContent("Book");
+  expect(body().querySelector("u")).toHaveTextContent("Book");
+  expect(readNoteDocument(body().editor.state.doc).content).toBe(formatted.content);
 });

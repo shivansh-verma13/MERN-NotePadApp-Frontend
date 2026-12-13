@@ -2,6 +2,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import SearchIcon from "@mui/icons-material/Search";
 import PdfSources from "./PdfSources";
+import FormattedNoteBody from "./FormattedNoteBody";
 import { appendNoteText } from "../helpers/pdf-note.js";
 
 export default function NoteEditor({
@@ -74,9 +75,8 @@ export default function NoteEditor({
         title: !previous.noteId && !previous.title.trim() && title ? title : previous.title,
         content: appendNoteText(previous.content, text),
       }))} />
-    <label className="bright-visually-hidden" htmlFor="bright-note-body">Content</label>
-    <textarea className="bright-body" id="bright-note-body" name="content" ref={bodyRef}
-      value={draft.content} onChange={change} placeholder="Start writing…" maxLength={20000}
-      readOnly={busy || conflict || createUncertain} aria-describedby={createUncertain ? "bright-retry-help" : undefined} />
+    <FormattedNoteBody key={"body-" + (draft.noteId ?? "new")} bodyRef={bodyRef} content={draft.content} formatting={draft.formatting}
+      locked={Boolean(busy || conflict || createUncertain)} describedBy={createUncertain ? "bright-retry-help" : undefined}
+      onChange={body => setDraft(previous => ({ ...previous, ...body }))} />
   </form>;
 }

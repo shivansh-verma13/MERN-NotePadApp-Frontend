@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 
 const API = "https://notepadapp.onrender.com";
 const MAX_BODY = 128 * 1024;
+const MAX_NOTE_WRITE_BODY = 256 * 1024;
 const jsonError = (message, status) => Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } });
 
 export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) {
@@ -14,6 +15,9 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
     if (!incoming.pathname.startsWith("/notepad/") || !["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"].includes(request.method)) {
       return jsonError("Unknown API route", 404);
     }
+    const noteWrite = (request.method === "POST" && incoming.pathname === "/notepad/notes/newNote") ||
+      (request.method === "PATCH" && incoming.pathname === "/notepad/notes/updateNote");
+    const maxBody = noteWrite ? MAX_NOTE_WRITE_BODY : MAX_BODY;
     let body;
     if (request.body) {
       try {
@@ -25,7 +29,7 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
             const { value, done } = await reader.read();
             if (done) break;
             size += value.length;
-            if (size > MAX_BODY) {
+            if (size > maxBody) {
               void reader.cancel().catch(() => {});
               return jsonError("Invalid request body", 413);
             }

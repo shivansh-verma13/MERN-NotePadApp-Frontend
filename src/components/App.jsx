@@ -11,6 +11,7 @@ import { useBlocker, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 import NoteEditor from "./NoteEditor";
+import { sameFormatting } from "../helpers/note-formatting";
 import ResearchFolio from "./ResearchFolio";
 import "./BrightNotebook.css";
 
@@ -22,6 +23,7 @@ function startDraft(note = blankNote) {
     noteId: note._id ?? null,
     title: note.title,
     content: note.content,
+    formatting: note.formatting ?? [],
     revision: note.revision ?? 0,
     base: note,
   };
@@ -69,7 +71,7 @@ function NotesWorkspace({ auth }) {
   const editorBody = useRef(null);
   const navigate = useNavigate();
   const dirty = draft && ((!draft.noteId && draft.title !== draft.base.title) ||
-    draft.content !== draft.base.content || conflict || createUncertain);
+    draft.content !== draft.base.content || !sameFormatting(draft.formatting, draft.base.formatting) || conflict || createUncertain);
   const blocked = useBlocker(Boolean(dirty || mutation) && auth?.isLoggedIn === true);
   const search = query.trim().toLowerCase();
   const visibleNotes = listItems.filter(note =>
@@ -185,14 +187,17 @@ function NotesWorkspace({ auth }) {
       let notes;
       let savedNote;
       if (draft.noteId) {
-        notes = await mutate("Saving note", () => updateUserNote(draft.content, draft.noteId, draft.revision), "notes");
+        const formatting = draft.formatting.length || draft.base.formatting?.length ? [draft.formatting] : [];
+        notes = await mutate("Saving note", () => updateUserNote(draft.content, draft.noteId, draft.revision, ...formatting), "notes");
         savedNote = notes.find(note => note._id === draft.noteId);
       } else {
         createAttempt.current ??= { ...draft, key: Date.now() + "." + crypto.randomUUID() };
         const attempt = createAttempt.current;
-        notes = await mutate("Saving note", () => createNote(attempt.title, attempt.content, attempt.key), "notes");
+        const formatting = attempt.formatting.length ? [attempt.formatting] : [];
+        notes = await mutate("Saving note", () => createNote(attempt.title, attempt.content, attempt.key, ...formatting), "notes");
         const existingIds = new Set(listItems.map(note => note._id));
-        const candidates = notes.filter(note => !existingIds.has(note._id) && note.title === attempt.title.trim() && note.content === attempt.content);
+        const candidates = notes.filter(note => !existingIds.has(note._id) && note.title === attempt.title.trim() && note.content === attempt.content &&
+          sameFormatting(note.formatting, attempt.formatting));
         // The older create response returns the library without naming the new ID.
         // A replay returns today's library, not the original created ID.
         // After a lost response, identical text cannot identify our saved note.
