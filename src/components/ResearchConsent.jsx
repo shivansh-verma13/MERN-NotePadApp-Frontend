@@ -20,9 +20,9 @@ function sameSource(anchor, source) {
   return anchor.noteId === source.noteId && anchor.revision === source.revision;
 }
 
-function isMatchingPreview(data, question, pins, synthetic) {
+function isMatchingPreview(data, question, pins, synthetic, intent) {
   const display = data?.display;
-  return data?.status === "preview" && data.synthetic === synthetic &&
+  return data?.status === "preview" && data.synthetic === synthetic && data.intent === intent &&
     typeof data.previewId === "string" && /^[\w-]{43}$/.test(data.previewId) &&
     display?.question === question && display.destination === (synthetic ? "Local synthetic fixture" : "Cloudflare Workers AI") &&
     typeof display.privacyTerms === "string" && display.privacyTerms.trim().length > 0 &&
@@ -45,8 +45,8 @@ function sourceFor(citation, pins) {
   });
 }
 
-function isMatchingResult(data, pins, synthetic) {
-  if (data?.synthetic !== synthetic || !Array.isArray(data.items) ||
+function isMatchingResult(data, pins, synthetic, intent) {
+  if (data?.synthetic !== synthetic || data.intent !== intent || !Array.isArray(data.items) ||
       !Number.isSafeInteger(data.omitted) || data.omitted < 0 ||
       data.items.length + data.omitted > 5) return false;
   if (data.status === "abstained") return data.items.length === 0;
@@ -63,34 +63,46 @@ function isMatchingResult(data, pins, synthetic) {
     });
 }
 
-export default function ResearchConsent({ question, pins, contextKey, recheckSession, sourceAction }) {
+export function useResearchMode(active, recheckSession, requiredCapability) {
   const [mode, setMode] = useState(null);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     async function check() {
       try {
         const data = await getResearchCapability(controller.signal);
-        if (!controller.signal.aborted) setMode(data?.available === true && typeof data.synthetic === "boolean" ? data.synthetic : null);
+        if (controller.signal.aborted) return;
+        const allowed = data?.available === true && typeof data.synthetic === "boolean"
+          && (!requiredCapability || (data.synthetic === false && data[requiredCapability] === true));
+        setMode({ recheckSession, requiredCapability, synthetic: allowed ? data.synthetic : null });
       } catch (error) {
-        if (!controller.signal.aborted && error?.response?.status === 401) recheckSession?.();
+        if (controller.signal.aborted) return;
+        setMode(null);
+        if (error?.response?.status === 401) recheckSession?.();
       }
     }
     check();
     return () => controller.abort();
-  }, [recheckSession]);
+  }, [active, recheckSession, requiredCapability]);
 
+  return active && mode?.recheckSession === recheckSession && mode?.requiredCapability === requiredCapability
+    ? mode?.synthetic ?? null : null;
+}
+
+export default function ResearchConsent({ mode, question, pins, contextKey, initialKeys, intent, recheckSession, sourceAction, renderSummary }) {
   if (mode === null) return <p className="folio-status">Search matches words in your browser.</p>;
 
   return <details className="folio-consent">
-    <summary>{mode ? "Try a demo answer" : "Ask AI about these notes"}<ExpandMoreIcon /></summary>
+    <summary>{intent === "summary" ? "Summarize saved PDF text" : mode ? "Try a demo answer" : "Ask AI about these notes"}<ExpandMoreIcon /></summary>
     <ConsentFlow key={JSON.stringify([contextKey, mode])} synthetic={mode} question={question} pins={pins}
-      recheckSession={recheckSession} sourceAction={sourceAction} />
+      initialKeys={initialKeys} intent={intent}
+      recheckSession={recheckSession} sourceAction={sourceAction} renderSummary={renderSummary} />
   </details>;
 }
 
-function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }) {
-  const [selected, setSelected] = useState([]);
+function ConsentFlow({ synthetic, question, pins, initialKeys, intent, recheckSession, sourceAction, renderSummary }) {
+  const [selected, setSelected] = useState(() => initialKeys ?? []);
   const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
   const [consent, setConsent] = useState(false);
@@ -101,6 +113,8 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
   const previewButton = useRef(null);
   const restoreFocus = useRef(false);
   const chosen = pins.filter(pin => selected.includes(anchorKey(pin)));
+  const summarizing = intent === "summary";
+  const selectedLength = chosen.reduce((length, pin) => length + pin.quote.length, 0);
 
   useLayoutEffect(() => {
     function dropResearch() {
@@ -157,9 +171,10 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
     setPending(step);
     try {
       if (step === "preview") {
-        const data = await previewResearch({ question, selections: chosen.map(selectionFor) }, controller.signal);
+        const input = { question, selections: chosen.map(selectionFor), ...(intent ? { intent } : {}) };
+        const data = await previewResearch(input, controller.signal);
         if (controller.signal.aborted) return;
-        if (!isMatchingPreview(data, question, chosen, synthetic)) {
+        if (!isMatchingPreview(data, question, chosen, synthetic, intent)) {
           setError("The preview did not match your question and selected passages. Refresh your sources, then review a new preview.");
           return;
         }
@@ -167,7 +182,7 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
       } else {
         const data = await confirmResearch(preview.previewId, controller.signal);
         if (controller.signal.aborted) return;
-        if (!isMatchingResult(data, chosen, synthetic)) throw new Error("Unexpected research result.");
+        if (!isMatchingResult(data, chosen, synthetic, intent)) throw new Error("Unexpected research result.");
         setResult(data);
       }
     } catch (failure) {
@@ -176,7 +191,9 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
       const status = failure?.response?.data?.status;
       const message = Object.hasOwn(messages, status) ? messages[status] :
         "The demo couldn’t finish. Review the passages to try again.";
-      setError(synthetic ? message : message.replace("The demo", "AI"));
+      setError(synthetic ? message : status === "budget-unavailable"
+        ? "AI is busy or has reached today’s limit. Try again later."
+        : message.replace("The demo", "AI"));
     } finally {
       if (operation.current === controller) {
         operation.current = null;
@@ -186,21 +203,21 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
   }
 
   return <div className="folio-consent-body">
-    <p>{synthetic ? "Use fictional notes only. Choose up to five pinned passages for the demo." : "Choose up to five passages. You’ll see exactly what goes to Cloudflare before you send it."}</p>
+    <p>{summarizing ? "Choose saved PDF passages for the summary. You’ll review the exact text before sending it." : synthetic ? "Use fictional notes only. Choose up to five pinned passages for the demo." : "Choose up to five passages. Review what Cloudflare will receive before you send it."}</p>
     {!question && <p>Enter a question in the search field.</p>}
-    {!pins.length && <p>Pin a passage from a selected note to include it.</p>}
+    {!pins.length && <p>Choose Ask AI on a matching passage, or pin a quote to include it.</p>}
     {pins.length > 0 && <fieldset>
       <legend>Passages to include</legend>
       {pins.map(pin => {
         const key = anchorKey(pin);
         const checked = selected.includes(key);
         return <label key={key}>
-          <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 5}
+          <input type="checkbox" checked={checked} disabled={!checked && (selected.length >= 5 || (summarizing && selectedLength + pin.quote.length > 4000))}
             onChange={event => {
               reset();
               setSelected(event.target.checked ? [...selected, key] : selected.filter(id => id !== key));
             }} />
-          {pin.title} · {pin.quote}
+          {pin.title}{pin.truncated ? " (first part)" : ""} · {pin.quote}
         </label>;
       })}
     </fieldset>}
@@ -208,7 +225,7 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
       disabled={!question || !chosen.length || Boolean(pending)} onClick={() => run("preview")}>Review passages</button>}
     {!!pending && <p role="status">{pending === "preview" ? "Checking the selected passages…" : synthetic ? "Running demo…" : "Finding supporting lines…"}</p>}
     {error && <p role="alert">{error}</p>}
-    {preview && <div>
+    {preview && <div className="folio-consent-preview">
       <h3 ref={followupHeading} tabIndex={-1}>Review question and passages</h3>
       <p><strong>Question</strong> {preview.display.question}</p>
       <p><strong>Destination</strong> {preview.display.destination}</p>
@@ -223,10 +240,11 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
       <button type="button" className="folio-primary" disabled={!consent}
         onClick={() => run("confirm")}>{synthetic ? "Run demo" : "Send to Cloudflare"}</button>
     </div>}
-    {result && <div>
-      <h3 ref={followupHeading} tabIndex={-1}>{synthetic ? "Demo answer" : "AI-suggested lines from your notes"}</h3>
-      {result.status === "abstained" && <p>{synthetic ? "The demo found too little support for an answer." : "AI couldn’t find a line to answer your question."}</p>}
+    {result && <div className="folio-consent-result">
+      <h3 ref={followupHeading} tabIndex={-1}>{summarizing ? "Suggested summary" : synthetic ? "Demo answer" : "AI-suggested lines from your notes"}</h3>
+      {result.status === "abstained" && <p>{summarizing ? "AI couldn’t find lines to include in a summary." : synthetic ? "The demo found too little support for an answer." : "AI couldn’t find a line to answer your question."}</p>}
       {result.omitted > 0 && <p>Left out {result.omitted} {result.omitted === 1 ? "item" : "items"} with too little support.</p>}
+      {summarizing && result.status === "answered" && renderSummary?.(result, citation => sourceFor(citation, chosen))}
       {result.items.map((item, index) => <article key={index}>
         {item.kind === "contradiction" && <h4>Unresolved contradiction</h4>}
         {synthetic && item.support === "qualified" && <p className="folio-status">Partly supported</p>}
@@ -245,7 +263,7 @@ function ConsentFlow({ synthetic, question, pins, recheckSession, sourceAction }
       </article>)}
     </div>}
     {(preview || result || pending) && <button type="button" className="folio-link" onClick={cancel}>
-      {result ? "Clear answer" : synthetic ? "Cancel demo" : "Cancel"}
+      {result ? summarizing ? "Clear summary" : "Clear answer" : synthetic ? "Cancel demo" : "Cancel"}
     </button>}
   </div>;
 }

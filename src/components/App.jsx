@@ -408,7 +408,7 @@ function NotesWorkspace({ auth }) {
           {draft && <NoteEditor draft={draft} setDraft={setDraft} dirty={dirty} saved={saved} busy={busy}
             mutation={mutation} error={editorError} deleteError={deleteError} createUncertain={createUncertain}
             conflict={conflict} comparison={comparison} onCompare={compareLatest} onContinue={continueEditing}
-            titleRef={editorTitle} bodyRef={editorBody} onBack={backToNotes} onSave={save} onDelete={confirmDelete}
+            titleRef={editorTitle} bodyRef={editorBody} active={view === "notes"} recheckSession={auth.refreshAuth} onBack={backToNotes} onSave={save} onDelete={confirmDelete}
             onTrace={canResearch && !researchPaused && draft.noteId ? () => {
               setTraceNote({ id: draft.noteId });
               setView("research");
