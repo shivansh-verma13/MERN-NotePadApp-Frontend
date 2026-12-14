@@ -11,6 +11,7 @@ import { useBlocker, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 import NoteEditor from "./NoteEditor";
+import { EditorLoading, LibraryLoading, LoadingIndicator, SessionLoadingScreen } from "./NotesLoading";
 import { sameFormatting } from "../helpers/note-formatting";
 import ResearchFolio from "./ResearchFolio";
 import "./BrightNotebook.css";
@@ -330,7 +331,7 @@ function NotesWorkspace({ auth }) {
   }, [auth?.isLoggedIn, loadAttempt]);
 
   if (auth?.status === "error") return <main className="bright-screen bright-page-message"><p role="alert">Unable to check your session.</p><button type="button" className="bright-primary" onClick={auth.refreshAuth}>Retry session check</button></main>;
-  if (!auth?.isLoggedIn) return <main className="bright-screen bright-page-message"><p role="status">Checking your session…</p></main>;
+  if (!auth?.isLoggedIn) return <SessionLoadingScreen />;
 
   const busy = Boolean(mutation) || logoutStatus === "pending";
   const canResearch = researchEnabled && notesStatus === "ready";
@@ -364,7 +365,7 @@ function NotesWorkspace({ auth }) {
             <ExpandMoreIcon aria-hidden="true" />
           </summary>
           <div className="bright-profile-options">
-            <button type="button" disabled={busy} onClick={() => switchDraft(logout)}>{logoutStatus === "pending" ? "Logging out…" : "Log out"}</button>
+            <button type="button" disabled={busy} onClick={() => switchDraft(logout)}>{logoutStatus === "pending" ? <><LoadingIndicator />Logging out…</> : "Log out"}</button>
             {logoutStatus === "error" && <p role="alert">Couldn’t log out. Try again.</p>}
           </div>
         </details>
@@ -373,7 +374,7 @@ function NotesWorkspace({ auth }) {
       <main className="bright-notes" hidden={view !== "notes"}>
         <section className="bright-library" aria-labelledby="bright-library-heading">
           <h1 id="bright-library-heading" className="bright-visually-hidden" tabIndex={-1} ref={libraryHeading}>All notes</h1>
-          {notesStatus === "loading" && <p className="bright-library-message" role="status">Loading your notes…</p>}
+          {notesStatus === "loading" && <LibraryLoading />}
           {notesStatus === "error" && <div className="bright-library-message">
             <p role="alert">Your notes could not be loaded.</p>
             <button className="bright-primary" type="button" onClick={() => setLoadAttempt(count => count + 1)}>Retry loading notes</button>
@@ -409,7 +410,8 @@ function NotesWorkspace({ auth }) {
             </ul>
           </>}
         </section>
-        <section className="bright-editor-pane" aria-label="Note editor">
+        <section className="bright-editor-pane" aria-label="Note editor" aria-busy={notesStatus === "loading"}>
+          {!draft && notesStatus === "loading" && <EditorLoading />}
           {draft && <NoteEditor draft={draft} setDraft={setDraft} dirty={dirty} saved={saved} busy={busy}
             mutation={mutation} error={editorError} deleteError={deleteError} createUncertain={createUncertain}
             conflict={conflict} comparison={comparison} onCompare={compareLatest} onContinue={continueEditing}

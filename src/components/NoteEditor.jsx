@@ -2,6 +2,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import SearchIcon from "@mui/icons-material/Search";
 import PdfSources from "./PdfSources";
+import { LoadingIndicator } from "./NotesLoading";
 import FormattedNoteBody from "./FormattedNoteBody";
 import { appendNoteText } from "../helpers/pdf-note.js";
 
@@ -23,7 +24,7 @@ export default function NoteEditor({
       </button>
       <div className="bright-save-tools">
         <span className="bright-save-status" role="status" aria-label="Save status">
-          {mutation ? mutation + "…" : dirty ? "Unsaved changes" : saved ? "Saved" : ""}
+          {mutation ? <><LoadingIndicator />{mutation}…</> : dirty ? "Unsaved changes" : saved ? "Saved" : ""}
         </span>
         <button type="submit" className="bright-primary" disabled={busy || conflict || !dirty}>
           {mutation === "Saving note" ? "Saving…" : "Save note"}
@@ -53,7 +54,7 @@ export default function NoteEditor({
     </p>}
     {conflict && <div className="bright-editor-feedback">
       <button className="bright-secondary" type="button" onClick={onCompare} disabled={busy || comparison?.status === "loading"}>
-        {comparison?.status === "loading" ? "Loading latest note…" : "Compare latest saved note"}
+        {comparison?.status === "loading" ? <><LoadingIndicator />Loading latest note…</> : "Compare latest saved note"}
       </button>
       {comparison?.status === "error" && <p role="alert">The latest note could not be loaded. Try again.</p>}
       {comparison?.status === "missing" && <p role="alert">This note is no longer available. Copy your draft before leaving.</p>}
