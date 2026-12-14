@@ -17,6 +17,7 @@ const chapters = [
   { label: "Bring in a PDF", icon: PictureAsPdfOutlinedIcon },
   { label: "Find a passage", icon: SearchIcon },
 ];
+const openingNote = "Walk the platform before the first train. Check where the queue starts.";
 const passage = "The first train leaves at 06:42.";
 const context = "The footbridge is busiest ten minutes before departure.";
 const excerpt = passage + " " + context;
@@ -38,20 +39,21 @@ function PrimaryLink({ signedIn }) {
 function NotebookExample() {
   const [{ chapter, direction }, setSlide] = useState({ chapter: 0, direction: 1 });
   const [added, setAdded] = useState(false);
-  const [sampleText, setSampleText] = useState("Walk the platform before the first service. Note where the queue starts and whether the east entrance stays clear.");
+  const [sampleText, setSampleText] = useState(null);
   const [sourceOpen, setSourceOpen] = useState(false);
-  const [playing, setPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [playing, setPlaying] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === false);
+  const [typedText, setTypedText] = useState(() => playing ? "" : openingNote);
   const [cursor, setCursor] = useState(null);
   const stage = useRef(null);
   const tabs = useRef([]);
 
   useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     function respectPreference(event) {
       if (event.matches) setPlaying(false);
     }
-    preference.addEventListener("change", respectPreference);
-    return () => preference.removeEventListener("change", respectPreference);
+    preference?.addEventListener("change", respectPreference);
+    return () => preference?.removeEventListener("change", respectPreference);
   }, []);
 
   useEffect(() => {
@@ -61,9 +63,11 @@ function NotebookExample() {
     const steps = [
       { target: "#notes-demo-tab-0", run() {
         setAdded(false);
+        setTypedText("");
         setSourceOpen(false);
         showChapter(0);
       } },
+      { target: ".notes-landing-sample-writing", type: true },
       { target: "[data-demo-action='pdf-shortcut']", run: () => showChapter(1) },
       { target: "[data-demo-action='pdf']", run: () => setAdded(true) },
       { target: "[data-demo-action='pdf']", run() {
@@ -106,10 +110,25 @@ function NotebookExample() {
         setCursor({ ...position, pressed: true });
         schedule(() => {
           if (blocked()) return retry();
-          step.run();
           setCursor({ ...position, pressed: false });
+          if (step.type) {
+            let length = 0;
+            function write() {
+              if (blocked()) return retry();
+              length += 4;
+              setTypedText(openingNote.slice(0, length));
+              if (length < openingNote.length) schedule(write, 24);
+              else {
+                index++;
+                schedule(advance, 550);
+              }
+            }
+            write();
+            return;
+          }
+          step.run();
           index = (index + 1) % steps.length;
-          schedule(advance, index === 0 ? 2500 : 1500);
+          schedule(advance, index === 0 ? 2500 : index === 1 ? 150 : 1500);
         }, 170);
       }, 360);
     }
@@ -183,8 +202,8 @@ function NotebookExample() {
           <h3>{channelTitle(chapter)}</h3>
         </div>
         {chapter === 0 && <>
-          <textarea className="notes-landing-sample-writing" aria-label="Sample note text" value={sampleText}
-            rows={3} maxLength={500} onChange={event => setSampleText(event.target.value)} />
+          <textarea className="notes-landing-sample-writing" aria-label="Sample note text" value={sampleText ?? typedText}
+            rows={3} maxLength={500} onChange={event => { setPlaying(false); setSampleText(event.target.value); }} />
           <div className="notes-landing-sample-source">
             <PictureAsPdfOutlinedIcon aria-hidden="true" />
             <div><strong>Station survey.pdf</strong><small>Source for this note</small></div>
