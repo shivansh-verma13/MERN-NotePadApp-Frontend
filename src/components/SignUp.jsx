@@ -4,6 +4,7 @@ import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./BrightNotebook.css";
+import NotesFieldGuide from "./NotesFieldGuide";
 
 function accountError(error, fallback, registering = false) {
   if ([502, 503, 504].includes(error?.response?.status)
@@ -111,6 +112,7 @@ export default function SignUp() {
             <button type="button" disabled={pending} onClick={switchMode}>{registering ? "Log in" : "Create account"}</button>
           </p>
           {!registering && <button className="bright-primary notes-recovery-back" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
+          <NotesFieldGuide compact />
           </>}
         </div>
       </main>

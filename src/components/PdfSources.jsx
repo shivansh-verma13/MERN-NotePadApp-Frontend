@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import ResearchConsent, { useResearchMode } from "./ResearchConsent";
 import { anchorKey } from "../helpers/evidence.js";
 import { importPdf } from "../helpers/pdf-import.js";
@@ -27,8 +27,13 @@ export default function PdfSources({ draft, active, locked, onInsert, bodyRef, r
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [expandedOverride, setExpandedOverride] = useState(null);
+  const triggerRef = useRef(null);
+  const triggerId = useId();
+  const panelId = useId();
   const pending = useRef(null);
   const saved = savedPdfPassages(draft);
+  const expanded = expandedOverride ?? (saved.length > 0);
   const mode = useResearchMode(active && saved.length > 0, recheckSession, "summary");
 
   function cancelImport() {
@@ -101,9 +106,20 @@ export default function PdfSources({ draft, active, locked, onInsert, bodyRef, r
     field.setSelectionRange(citation.start, citation.end);
   }
 
-  return <details className="pdf-sources" open={saved.length > 0 || undefined}>
-    <summary>PDF sources</summary>
-    <div className="pdf-sources-body">
+  function closePanel() {
+    setExpandedOverride(false);
+    triggerRef.current?.focus();
+  }
+
+  return <div className="pdf-sources" data-expanded={expanded}>
+    <button type="button" className="pdf-sources-trigger" id={triggerId} ref={triggerRef}
+      aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpandedOverride(!expanded)}>
+      <span className="pdf-sources-caret" aria-hidden="true" />PDF sources
+    </button>
+    <section className="pdf-sources-body" id={panelId} aria-labelledby={triggerId} hidden={!expanded}>
+      <div className="pdf-sources-panel-header">
+        <button type="button" className="bright-secondary" onClick={closePanel}>Close PDF sources</button>
+      </div>
       <div className={dragging ? "pdf-drop pdf-drop--over" : "pdf-drop"}
         onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }}
         onDragLeave={() => setDragging(false)}
@@ -156,6 +172,6 @@ export default function PdfSources({ draft, active, locked, onInsert, bodyRef, r
         sourceAction={citation => <button type="button" className="folio-link" onClick={() => goToSource(citation)}>Go to source line</button>}
         renderSummary={(result, sourceFor) => <SummaryDraft result={result} sourceFor={sourceFor}
           onInsert={text => insert(text, "Summary added to your draft. Save the note to keep it.")} />} />}
-    </div>
-  </details>;
+    </section>
+  </div>;
 }

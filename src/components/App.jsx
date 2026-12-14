@@ -16,6 +16,7 @@ import NoteEditor from "./NoteEditor";
 import { EditorLoading, LibraryLoading, LoadingIndicator, SessionLoadingScreen } from "./NotesLoading";
 import { sameFormatting } from "../helpers/note-formatting";
 import ResearchFolio from "./ResearchFolio";
+import GuidedSpotlight, { GuidedSpotlightInvitation, useGuidedSpotlight } from "./GuidedSpotlight";
 import "./BrightNotebook.css";
 
 const researchEnabled = process.env.REACT_APP_RESEARCH_FOLIO !== "off";
@@ -46,6 +47,8 @@ function App() {
 
 function NotesWorkspace({ auth }) {
   const [view, setView] = useState("notes");
+  const spotlight = useGuidedSpotlight();
+  const workspace = useRef(null);
   const [mobileEditor, setMobileEditor] = useState(false);
   const [traceNote, setTraceNote] = useState(null);
   const [researchPaused, setResearchPaused] = useState(false);
@@ -349,7 +352,7 @@ function NotesWorkspace({ auth }) {
   const closePrompt = () => navDialog ? navDialog.close() : setConfirmation(null);
 
   return (
-    <div className={"bright-screen bright-workspace" + (view === "research" ? " bright-workspace--find" : mobileEditor ? " bright-workspace--editing" : "")}>
+    <div ref={workspace} className={"bright-screen bright-workspace" + (view === "research" ? " bright-workspace--find" : mobileEditor ? " bright-workspace--editing" : "")}>
       <aside className="bright-sidebar">
         <div className="bright-brand"><AssignmentOutlinedIcon aria-hidden="true" />Note.</div>
         <nav aria-label="Workspace">
@@ -368,6 +371,14 @@ function NotesWorkspace({ auth }) {
           </summary>
           <div className="bright-profile-options">
             <RecoverySettings key={auth.sessionVersion} disabled={busy} />
+            <button type="button" disabled={busy} onClick={event => {
+              const menu = event.currentTarget.closest("details");
+              if (menu) {
+                menu.open = false;
+                menu.querySelector("summary")?.focus();
+              }
+              spotlight.start();
+            }}>Replay Notes tutorial</button>
             <button type="button" disabled={busy} onClick={() => switchDraft(logout)}>{logoutStatus === "pending" ? <><LoadingIndicator />Logging out…</> : "Log out"}</button>
             {logoutStatus === "error" && <p role="alert">Couldn’t log out. Try again.</p>}
           </div>
@@ -398,6 +409,7 @@ function NotesWorkspace({ auth }) {
               selectDraft(blankNote);
               focus("title");
             })}>New note</button>
+            {spotlight.invitation && !spotlight.open && <GuidedSpotlightInvitation onStart={spotlight.start} onSkip={spotlight.dismiss} />}
             <p className="bright-visually-hidden" role="status" aria-label="Notes shown">{visibleNotes.length} of {listItems.length} notes shown</p>
             {!draft && saved && <p className="bright-library-message" role="status">Note saved.</p>}
             {!listItems.length ? <p className="bright-library-message">No notes yet.</p>
@@ -440,6 +452,7 @@ function NotesWorkspace({ auth }) {
           }} />}
       </div>}
 
+      {spotlight.open && <GuidedSpotlight workspace={workspace} onDismiss={spotlight.dismiss} />}
       <Dialog open={Boolean(prompt)} onClose={closePrompt} aria-labelledby="bright-dialog-title" aria-describedby="bright-dialog-message"
         PaperProps={{ className: "bright-screen bright-confirmation" }}>
         <DialogTitle id="bright-dialog-title">{prompt?.title}</DialogTitle>
