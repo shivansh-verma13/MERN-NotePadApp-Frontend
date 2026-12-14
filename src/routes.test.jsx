@@ -3,7 +3,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { routes } from "./routes";
+import { routes, createNotesRoutes } from "./routes";
 import { AuthProvider } from "./context/AuthContext";
 import { checkAuth, getAllUserNotes, userLogin, userLogout } from "./helpers/api-communicators";
 
@@ -152,4 +152,46 @@ test("browser back can keep an unsaved note or explicitly discard it", async () 
   fireEvent.click(within(prompt).getByRole("button", { name: "Discard changes" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   expect(screen.queryByDisplayValue("Unsaved title")).not.toBeInTheDocument();
+});
+
+test("development popup entry signs into Notes in place and keeps the proof until explicit save", async () => {
+  checkAuth.mockRejectedValue({response:{status:401}});
+  userLogin.mockResolvedValue({name:"Fictional Notes Owner"});
+  const meetingOrigin="https://meeting.test", proof="fictional_proof_entry_route_123";
+  const browser=new EventTarget();
+  browser.opener={postMessage:vi.fn()};
+  browser.location={origin:"https://notes.test"};
+  const api=vi.fn()
+    .mockResolvedValueOnce({status:401,ok:false})
+    .mockResolvedValueOnce({status:200,ok:true,body:{
+      notesAccount:"Fictional Notes Owner",draft:{title:"Moon-sail plan",body:"Test the fictional equipment.",sources:[]},
+      expiresAt:"2028-01-01T00:00:00Z",
+    }})
+    .mockResolvedValueOnce({status:200,ok:true,body:{noteId:"fictional",url:"/notes?note=fictional"}});
+  router=createMemoryRouter(createNotesRoutes({meetingExport:{meetingOrigin,browser,api}}),{initialEntries:["/export/meeting"]});
+  render(<AuthProvider><RouterProvider router={router}/></AuthProvider>);
+  await waitFor(()=>expect(browser.opener.postMessage).toHaveBeenCalledWith({type:"notes-export:ready"},meetingOrigin));
+  const event=Object.assign(new Event("message"),{origin:meetingOrigin,source:browser.opener,data:{type:"notes-export:request",proof}});
+  await act(async()=>browser.dispatchEvent(event));
+  expect(await screen.findByRole("form",{name:"Sign in to Notes"})).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Notes username"),{target:{value:"fictional"}});
+  fireEvent.change(screen.getByLabelText("Notes password"),{target:{value:"fictional-notes-password"}});
+  fireEvent.submit(screen.getByRole("form",{name:"Sign in to Notes"}));
+  expect(await screen.findByText("Fictional Notes Owner")).toBeVisible();
+  expect(router.state.location.pathname).toBe("/export/meeting");
+  expect(router.state.location.search).toBe("");
+  expect(userLogin).toHaveBeenCalledWith("fictional","fictional-notes-password");
+  expect(api.mock.calls).toEqual([["preview",proof],["preview",proof]]);
+  expect(browser.opener.postMessage).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:"Confirm save"}));
+  expect(await screen.findByRole("link",{name:"Open saved note"})).toHaveAttribute("href","/notes?note=fictional");
+  expect(api.mock.calls[2]).toEqual(["confirm",proof]);
+  expect(browser.opener.postMessage).toHaveBeenLastCalledWith({type:"notes-export:result",outcome:"saved"},meetingOrigin);
+});
+
+test("default Notes routes do not mount the recap export pilot", async ()=>{
+  checkAuth.mockRejectedValue({response:{status:401}});
+  open("/export/meeting");
+  expect(await screen.findByRole("banner")).toBeVisible();
+  expect(screen.queryByRole("heading",{name:"Save a VideoMeet recap to Notes"})).not.toBeInTheDocument();
 });
