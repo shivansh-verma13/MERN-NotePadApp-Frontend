@@ -88,6 +88,8 @@ test("loading is distinct from an empty library and ignores a response after unm
   getAllUserNotes.mockReturnValueOnce(read.promise);
   const { unmount } = render(<App />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading your notes");
+  expect(screen.getByRole("region", { name: "Note editor" })).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByRole("list", { name: "Your notes" })).not.toBeInTheDocument();
   expect(screen.queryByText(/No notes yet/)).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "New note" })).not.toBeInTheDocument();
@@ -104,6 +106,8 @@ test("failed reads show a retry that can recover to an empty library", async () 
   click("Retry loading notes");
   expect(await screen.findByText("No notes yet.")).toBeVisible();
   expect(status("Notes shown")).toHaveTextContent("0 of 0 notes shown");
+  expect(screen.queryByText("Loading your notes…")).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Note editor" })).toHaveAttribute("aria-busy", "false");
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
 });
 
@@ -176,7 +180,9 @@ test("filtered edit and deletion use the selected note ID and recompute results"
 test("notes wait for session restoration without redirect or a premature API call", () => {
   useAuth.mockReturnValue({ status: "loading", isLoggedIn: false, username: "" });
   render(<App />);
+  expect(screen.getByRole("main")).toContainElement(screen.getByRole("status"));
   expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
+  expect(screen.queryByText("Loading your notes…")).not.toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(getAllUserNotes).not.toHaveBeenCalled();
 });

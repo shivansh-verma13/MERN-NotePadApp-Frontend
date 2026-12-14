@@ -1,7 +1,7 @@
 import { api } from "./api-client";
 
-export const userLogin = async (username, password) => {
-  const res = await api.post("/user/login", { username, password });
+export const userLogin = async (username, password, accountId) => {
+  const res = await api.post("/user/login", { username, password, ...(accountId ? { accountId } : {}) });
   if (res.status !== 200) {
     throw new Error("Could Not Log In");
   }
@@ -80,3 +80,6 @@ export const previewResearch = async (selection, signal) =>
 
 export const confirmResearch = async (previewId, signal) =>
   (await api.post("/research/confirm", { previewId, explicitConsent: true }, { signal })).data;
+
+export const createRecoveryCode = async password => (await api.post("/user/recovery-code", { password })).data;
+export const resetAccountPassword = async (code, newPassword) => (await api.post("/user/password-reset", { code, newPassword })).data;
