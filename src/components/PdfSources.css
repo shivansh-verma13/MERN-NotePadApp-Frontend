@@ -3,12 +3,29 @@
   border-bottom: 1px solid var(--bright-line);
   background: var(--bright-white);
 }
-.pdf-sources > summary {
+.bright-screen .pdf-sources-trigger {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
   min-height: 44px;
-  padding: .6rem .1rem;
-  color: var(--bright-accent);
+  padding: .6rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--bright-ink);
   font-weight: 650;
+  text-align: start;
 }
+.pdf-sources-caret {
+  width: .5rem;
+  height: .5rem;
+  margin-inline: .12rem .15rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.pdf-sources-trigger[aria-expanded="true"] .pdf-sources-caret { transform: rotate(45deg) translateY(-1px); }
+.pdf-sources-panel-header { display: flex; justify-content: flex-end; margin-bottom: .35rem; }
 .pdf-sources-body { padding-block: .25rem 1.25rem; overflow-wrap: anywhere; }
 .pdf-drop {
   display: flex;
@@ -40,14 +57,15 @@
 .pdf-summary-draft { margin-top: 1rem; }
 
 @media (min-width: 1120px) {
-  .bright-editor:has(> .pdf-sources[open]) {
+  .bright-editor:has(> .pdf-sources[data-expanded="true"]) {
     --pdf-pane-width: clamp(17rem, 23vw, 21rem);
     position: relative;
     padding-inline-end: var(--pdf-pane-width);
   }
-  .bright-editor > .pdf-sources[open] {
+  .bright-editor > .pdf-sources[data-expanded="true"] > .pdf-sources-body {
     position: absolute;
-    inset: 0 0 0 auto;
+    inset-block: 0;
+    inset-inline: auto 0;
     width: var(--pdf-pane-width);
     margin: 0;
     padding: 1rem;
