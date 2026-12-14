@@ -1,3 +1,4 @@
+import { EmailResetOption } from "./EmailRecovery";
 import { useRef, useState } from "react";
 import { createRecoveryCode, resetAccountPassword } from "../helpers/api-communicators";
 import "./PasswordRecovery.css";
@@ -68,6 +69,7 @@ export function PasswordReset({ onBack }) {
         <button className="bright-primary" type="submit" disabled={request.pending}>{request.pending ? "Resetting password…" : "Reset password"}</button>
       </form>
     </>}
+    {!request.newCode && <EmailResetOption />}
     <button className="bright-primary notes-recovery-back" type="button" onClick={onBack} disabled={request.pending}>Back to log in</button>
   </div>;
 }
