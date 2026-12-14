@@ -802,3 +802,33 @@ test("formatting saves with exact text offsets and survives reopening a note", a
   expect(body().querySelector("u")).toHaveTextContent("Book");
   expect(readNoteDocument(body().editor.state.doc).content).toBe(formatted.content);
 });
+
+test("the PDF sources trigger opens a separate panel and closes without submitting the note", async () => {
+  await showNotes();
+  click("Travel plans");
+  const trigger = button("PDF sources");
+  const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(panel).toHaveAttribute("hidden");
+
+  fireEvent.click(trigger.querySelector(".pdf-sources-caret"));
+  expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("region", { name: "PDF sources" })).toBe(panel);
+  expect(screen.getByLabelText("Choose PDF")).toBeVisible();
+  expect(panel).not.toContainElement(trigger);
+  expect(button("PDF sources")).toBe(trigger);
+
+  const close = button("Close PDF sources");
+  close.focus();
+  fireEvent.click(close);
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(panel).toHaveAttribute("hidden");
+
+  fireEvent.click(trigger);
+  expect(panel).toBeVisible();
+  fireEvent.click(trigger);
+  expect(panel).not.toBeVisible();
+  expect(createNote).not.toHaveBeenCalled();
+  expect(updateUserNote).not.toHaveBeenCalled();
+});
