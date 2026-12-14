@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig(({ mode }) => {
   // Expose only this existing public setting, never the process environment.
-  const publicSettings = loadEnv(mode, process.cwd(), ["REACT_APP_API_URL", "REACT_APP_RESEARCH_FOLIO"]);
+  const publicSettings = loadEnv(mode, process.cwd(), ["REACT_APP_API_URL", "REACT_APP_RESEARCH_FOLIO", "VITE_NOTES_EXPORT_MEETING_ORIGIN"]);
   const { REACT_APP_API_URL = "", REACT_APP_RESEARCH_FOLIO = "on" } = publicSettings;
   return {
     plugins: [react()],
@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
     define: {
       "process.env.REACT_APP_API_URL": JSON.stringify(REACT_APP_API_URL),
       "process.env.REACT_APP_RESEARCH_FOLIO": JSON.stringify(REACT_APP_RESEARCH_FOLIO),
+      "import.meta.env.VITE_NOTES_EXPORT_MEETING_ORIGIN": JSON.stringify(publicSettings.VITE_NOTES_EXPORT_MEETING_ORIGIN ?? ""),
       "process.env.PUBLIC_URL": JSON.stringify(""),
     },
     build: { outDir: "build" },
