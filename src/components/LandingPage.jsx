@@ -72,7 +72,7 @@ function NotebookExample() {
           <li><strong>Reading list</strong><small>Pick up where I left off</small></li>
         </ul>
       </aside>
-      <div className="notes-landing-demo" id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
+      <div key={chapter} className="notes-landing-demo" id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
         <div className="notes-landing-demo-heading">
           <h3>{channelTitle(chapter)}</h3>
         </div>
