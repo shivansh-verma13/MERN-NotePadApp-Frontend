@@ -4,6 +4,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import EditNoteOutlinedIcon from "@mui/icons-material/EditNoteOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import NavigationIcon from "@mui/icons-material/Navigation";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SearchIcon from "@mui/icons-material/Search";
@@ -40,6 +41,7 @@ function NotebookExample() {
   const [sampleText, setSampleText] = useState("Walk the platform before the first service. Note where the queue starts and whether the east entrance stays clear.");
   const [sourceOpen, setSourceOpen] = useState(false);
   const [playing, setPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [cursor, setCursor] = useState(null);
   const stage = useRef(null);
   const tabs = useRef([]);
 
@@ -54,12 +56,66 @@ function NotebookExample() {
 
   useEffect(() => {
     if (!playing) return;
-    const rotation = window.setInterval(() => {
-      if (document.hidden || stage.current?.matches(":hover") ||
-        stage.current?.querySelector(".notes-landing-demo-tabs:focus-within, .notes-landing-window:focus-within")) return;
-      setSlide(current => ({ chapter: (current.chapter + 1) % chapters.length, direction: 1 }));
-    }, 4000);
-    return () => window.clearInterval(rotation);
+    const showChapter = chapter => setSlide(current =>
+      current.chapter === chapter ? current : { chapter, direction: 1 });
+    const steps = [
+      { target: "#notes-demo-tab-0", run() {
+        setAdded(false);
+        setSourceOpen(false);
+        showChapter(0);
+      } },
+      { target: "[data-demo-action='pdf-shortcut']", run: () => showChapter(1) },
+      { target: "[data-demo-action='pdf']", run: () => setAdded(true) },
+      { target: "[data-demo-action='pdf']", run() {
+        setSourceOpen(true);
+        showChapter(2);
+      } },
+      { target: "[data-demo-action='source']", run: () => setSourceOpen(false) },
+      { target: "[data-demo-action='source']", run: () => setSourceOpen(true) },
+      { target: "#notes-demo-tab-1", run: () => showChapter(1) },
+      { target: "#notes-demo-tab-2", run: () => showChapter(2) },
+    ];
+    let index = 0;
+    let timeout;
+    const schedule = (callback, delay) => { timeout = window.setTimeout(callback, delay); };
+
+    function blocked() {
+      return !stage.current || document.hidden || stage.current.matches(":hover") ||
+        stage.current.querySelector(".notes-landing-demo-tabs:focus-within, .notes-landing-window:focus-within");
+    }
+
+    function retry() {
+      setCursor(null);
+      schedule(advance, 500);
+    }
+
+    function advance() {
+      if (blocked()) return retry();
+      const step = steps[index];
+      const target = stage.current.querySelector(step.target);
+      if (!target) return retry();
+      const frame = stage.current.getBoundingClientRect();
+      const button = target.getBoundingClientRect();
+      const position = {
+        x: button.left - frame.left + button.width * .7,
+        y: button.top - frame.top + button.height * .62,
+      };
+      setCursor({ ...position, pressed: false });
+      schedule(() => {
+        if (blocked()) return retry();
+        setCursor({ ...position, pressed: true });
+        schedule(() => {
+          if (blocked()) return retry();
+          step.run();
+          setCursor({ ...position, pressed: false });
+          index = (index + 1) % steps.length;
+          schedule(advance, index === 0 ? 2500 : 1500);
+        }, 170);
+      }, 360);
+    }
+
+    schedule(advance, 750);
+    return () => window.clearTimeout(timeout);
   }, [playing]);
 
   function selectChapter(index) {
@@ -99,7 +155,7 @@ function NotebookExample() {
       <div className="notes-landing-stage-controls">
         <span>Fictional example</span>
         <button className="notes-landing-playback" type="button" aria-label={playing ? "Pause slideshow" : "Play slideshow"}
-          title={playing ? "Pause slideshow" : "Play slideshow"} onClick={() => setPlaying(current => !current)}>
+          title={playing ? "Pause slideshow" : "Play slideshow"} onClick={() => { setCursor(null); setPlaying(current => !current); }}>
           {playing ? <PauseIcon aria-hidden="true" /> : <PlayArrowIcon aria-hidden="true" />}
         </button>
       </div>
@@ -133,7 +189,7 @@ function NotebookExample() {
             <PictureAsPdfOutlinedIcon aria-hidden="true" />
             <div><strong>Station survey.pdf</strong><small>Source for this note</small></div>
           </div>
-          <p className="notes-landing-demo-tip">Try <button type="button" onClick={() => {
+          <p className="notes-landing-demo-tip">Try <button type="button" data-demo-action="pdf-shortcut" onClick={() => {
             selectChapter(1);
             tabs.current[1]?.focus();
           }}>Bring in a PDF</button> to add a page to this note.</p>
@@ -144,23 +200,28 @@ function NotebookExample() {
             <div><strong>Station survey.pdf</strong><small>Page 3</small></div>
           </div>
           <p>{excerpt}</p>
-          <button className="notes-landing-demo-action" type="button"
-            onClick={added ? findAddedPassage : () => setAdded(true)}>
+          <button className="notes-landing-demo-action" type="button" data-demo-action="pdf"
+            onClick={added ? findAddedPassage : () => { setPlaying(false); setAdded(true); }}>
             {added ? <>Find this passage <ArrowForwardIcon aria-hidden="true" /></> : "Add page text"}
           </button>
-          <p className="notes-landing-demo-status" role="status">{added ? "Page 3 is now in Station field notes." : ""}</p>
+          <p className="notes-landing-demo-status" role="status" aria-live={playing ? "off" : "polite"}>{added ? "Page 3 is now in Station field notes." : ""}</p>
         </>}
         {chapter === 2 && <>
           <p className="notes-landing-demo-query"><SearchIcon aria-hidden="true" /> <span>When does the first train leave?</span></p>
           <blockquote>{sourceOpen ? <><mark>{passage}</mark>{" "}{context}</> : passage}</blockquote>
-          <button className="notes-landing-demo-action" type="button" aria-pressed={sourceOpen} onClick={() => setSourceOpen(open => !open)}>
+          <button className="notes-landing-demo-action" type="button" data-demo-action="source" aria-pressed={sourceOpen}
+            onClick={() => { setPlaying(false); setSourceOpen(open => !open); }}>
             {sourceOpen ? "Hide source" : "View source"}
           </button>
-          <p className="notes-landing-demo-status" role="status">{sourceOpen ? source : ""}</p>
+          <p className="notes-landing-demo-status" role="status" aria-live={playing ? "off" : "polite"}>{sourceOpen ? source : ""}</p>
         </>}
         {chapter === 0 && added && <p className="notes-landing-added"><small>{source}</small>{excerpt}</p>}
       </div>
     </div>
+    {playing && cursor && <span className="notes-landing-guide" aria-hidden="true"
+      data-pressed={cursor.pressed} style={{ "--nl-guide-x": cursor.x + "px", "--nl-guide-y": cursor.y + "px" }}>
+      <NavigationIcon />
+    </span>}
   </section>;
 }
 
