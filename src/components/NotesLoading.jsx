@@ -7,20 +7,23 @@ export function LoadingIndicator() {
 
 export function SessionLoadingScreen() {
   return <main className="bright-screen notes-session-loading">
-    <div className="notes-session-loading-card">
+    <div className="notes-session-loading-mark">
       <div className="bright-brand" aria-hidden="true"><AssignmentOutlinedIcon />Note.</div>
+      <span className="notes-session-loading-rule" aria-hidden="true" />
       <p className="notes-loading-status" role="status"><LoadingIndicator />Checking your session…</p>
     </div>
   </main>;
 }
 
+const noteRows = ["short", "medium", "long"];
+
 export function LibraryLoading() {
   return <>
     <p className="notes-loading-status" role="status"><LoadingIndicator />Loading your notes…</p>
     <div className="notes-library-skeleton" aria-hidden="true">
-      <div className="notes-skeleton-block notes-library-skeleton-search" />
+      <div className="notes-library-skeleton-search"><span className="notes-skeleton-block" /></div>
       <ul className="bright-list">
-        {[0, 1, 2].map(index => <li key={index}>
+        {noteRows.map(row => <li key={row} className={"notes-library-skeleton-" + row}>
           <div className="notes-library-skeleton-row">
             <span className="notes-skeleton-block" />
             <span className="notes-skeleton-block" />
@@ -33,12 +36,18 @@ export function LibraryLoading() {
 
 export function EditorLoading() {
   return <div className="notes-editor-skeleton" aria-hidden="true">
-    <div className="notes-editor-skeleton-toolbar"><span className="notes-skeleton-block" /></div>
+    <div className="bright-editor-tools notes-editor-skeleton-toolbar">
+      <span className="notes-skeleton-block notes-editor-skeleton-control" />
+      <span className="notes-skeleton-block notes-editor-skeleton-control notes-editor-skeleton-save" />
+    </div>
     <div className="notes-editor-skeleton-page">
       <span className="notes-skeleton-block notes-editor-skeleton-title" />
-      <span className="notes-skeleton-block" />
-      <span className="notes-skeleton-block" />
-      <span className="notes-skeleton-block" />
+      <div className="notes-editor-skeleton-ruled">
+        <span className="notes-skeleton-block" />
+        <span className="notes-skeleton-block" />
+        <span className="notes-skeleton-block" />
+        <span className="notes-skeleton-block" />
+      </div>
     </div>
   </div>;
 }

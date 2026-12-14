@@ -23,7 +23,7 @@ export default function NoteEditor({
         <ArrowBackIcon aria-hidden="true" />All notes
       </button>
       <div className="bright-save-tools">
-        <span className="bright-save-status" role="status" aria-label="Save status">
+        <span className={mutation === "Saving note" ? "bright-save-status notes-save-in-progress" : "bright-save-status"} role="status" aria-label="Save status">
           {mutation ? <><LoadingIndicator />{mutation}…</> : dirty ? "Unsaved changes" : saved ? "Saved" : ""}
         </span>
         <button type="submit" className="bright-primary" disabled={busy || conflict || !dirty}>
