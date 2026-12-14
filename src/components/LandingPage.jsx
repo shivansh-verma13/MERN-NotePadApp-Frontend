@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
@@ -14,7 +14,9 @@ const chapters = [
   { label: "Bring in a PDF", icon: PictureAsPdfOutlinedIcon },
   { label: "Find a passage", icon: SearchIcon },
 ];
-const excerpt = "The first train leaves at 06:42. The footbridge is busiest ten minutes before departure.";
+const passage = "The first train leaves at 06:42.";
+const context = "The footbridge is busiest ten minutes before departure.";
+const excerpt = passage + " " + context;
 const source = "Station survey · page 3";
 
 function Wordmark() {
@@ -36,6 +38,20 @@ function NotebookExample() {
   const [sampleText, setSampleText] = useState("Walk the platform before the first service. Note where the queue starts and whether the east entrance stays clear.");
   const [sourceOpen, setSourceOpen] = useState(false);
   const tabs = useRef([]);
+  const panel = useRef(null);
+  const focusResult = useRef(false);
+
+  useLayoutEffect(() => {
+    if (chapter !== 2 || !focusResult.current) return;
+    focusResult.current = false;
+    panel.current?.focus();
+  }, [chapter]);
+
+  function findAddedPassage() {
+    focusResult.current = true;
+    setSourceOpen(true);
+    setChapter(2);
+  }
 
   function moveTab(event, index) {
     const last = chapters.length - 1;
@@ -72,7 +88,7 @@ function NotebookExample() {
           <li><strong>Reading list</strong><small>Pick up where I left off</small></li>
         </ul>
       </aside>
-      <div key={chapter} className="notes-landing-demo" id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
+      <div key={chapter} ref={panel} className="notes-landing-demo" id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
         <div className="notes-landing-demo-heading">
           <h3>{channelTitle(chapter)}</h3>
         </div>
@@ -94,14 +110,15 @@ function NotebookExample() {
             <div><strong>Station survey.pdf</strong><small>Page 3</small></div>
           </div>
           <p>{excerpt}</p>
-          <button className="notes-landing-demo-action" type="button" onClick={() => setAdded(true)} disabled={added}>
-            {added ? "Page added" : "Add page text"}
+          <button className="notes-landing-demo-action" type="button"
+            onClick={added ? findAddedPassage : () => setAdded(true)}>
+            {added ? <>Find this passage <ArrowForwardIcon aria-hidden="true" /></> : "Add page text"}
           </button>
           <p className="notes-landing-demo-status" role="status">{added ? "Page 3 is now in Station field notes." : ""}</p>
         </>}
         {chapter === 2 && <>
           <p className="notes-landing-demo-query"><SearchIcon aria-hidden="true" /> <span>When does the first train leave?</span></p>
-          <blockquote>{sourceOpen ? <mark>{excerpt}</mark> : "The first train leaves at 06:42."}</blockquote>
+          <blockquote>{sourceOpen ? <><mark>{passage}</mark>{" "}{context}</> : passage}</blockquote>
           <button className="notes-landing-demo-action" type="button" aria-pressed={sourceOpen} onClick={() => setSourceOpen(open => !open)}>
             {sourceOpen ? "Hide source" : "View source"}
           </button>

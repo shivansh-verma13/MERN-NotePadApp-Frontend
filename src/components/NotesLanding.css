@@ -166,8 +166,8 @@ body { margin: 0; }
 .notes-landing-demo-query svg { font-size: 1rem; flex-shrink: 0; }
 .notes-landing-demo blockquote { margin: .9rem 0; padding-inline-start: .65rem; border-inline-start: 2px solid var(--nl-gold); }
 .notes-landing-demo mark { background: #faebae; color: inherit; }
-.notes-landing-demo-action { min-height: 44px; margin-block-start: .48rem; padding: .35rem .78rem; border: 1px solid var(--nl-line); border-radius: .38rem; background: var(--nl-soft); cursor: pointer; }
-.notes-landing-demo-action:disabled { opacity: .8; cursor: default; }
+.notes-landing-demo-action { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-block-start: .48rem; padding: .35rem .78rem; border: 1px solid var(--nl-line); border-radius: .38rem; background: var(--nl-soft); cursor: pointer; }
+.notes-landing-demo-action svg { font-size: 1rem; }
 .notes-landing-demo .notes-landing-demo-status { color: var(--nl-muted); font-size: .8rem; min-height: 1.2rem; margin-top: .42rem; }
 
 .notes-landing-demo-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-bottom: .85rem; }
