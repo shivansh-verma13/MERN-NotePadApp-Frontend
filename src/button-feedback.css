@@ -1,0 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"]), summary, .notes-landing-cta) {
+    transition: scale 110ms ease-out;
+  }
+
+  :where(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"]), summary, .notes-landing-cta):not(:disabled, [aria-disabled="true"]):active {
+    scale: .96;
+  }
+}

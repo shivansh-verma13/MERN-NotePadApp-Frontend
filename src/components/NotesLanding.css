@@ -89,7 +89,7 @@ body { margin: 0; }
   color: var(--nl-deep);
   background: var(--nl-gold);
   font-weight: 700;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: background-color 120ms ease, transform 120ms ease, scale 110ms ease-out;
 }
 .notes-landing .notes-landing-cta:hover { background: #f5d273; transform: translateY(-2px); }
 .notes-landing .notes-landing-cta:active { transform: translateY(0); }
@@ -259,26 +259,26 @@ body { margin: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .notes-landing-intro {
-    animation: notes-landing-enter 520ms cubic-bezier(.2, .75, .28, 1) both;
+    animation: notes-landing-enter 240ms cubic-bezier(.2, .75, .28, 1) both;
     --nl-entrance-offset: 12px;
   }
 
   .notes-landing-stage {
-    animation: notes-landing-enter 600ms cubic-bezier(.2, .75, .28, 1) 90ms both;
+    animation: notes-landing-enter 280ms cubic-bezier(.2, .75, .28, 1) 40ms both;
     --nl-entrance-offset: 16px;
   }
 
   .notes-landing-demo {
-    animation: notes-landing-enter 210ms ease-out both;
+    animation: notes-landing-enter 120ms ease-out both;
     --nl-entrance-offset: 5px;
   }
 
   .notes-landing-demo-tabs button, .notes-landing-demo-action {
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, scale 110ms ease-out;
   }
 
   .notes-landing-demo mark {
-    animation: notes-landing-highlight 350ms ease-out both;
+    animation: notes-landing-highlight 180ms ease-out both;
   }
 }
 

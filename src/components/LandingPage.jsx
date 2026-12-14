@@ -58,7 +58,7 @@ function NotebookExample() {
       if (document.hidden || stage.current?.matches(":hover") ||
         stage.current?.querySelector(".notes-landing-demo-tabs:focus-within, .notes-landing-window:focus-within")) return;
       setChapter(current => (current + 1) % chapters.length);
-    }, 6000);
+    }, 4000);
     return () => window.clearInterval(rotation);
   }, [playing]);
 
