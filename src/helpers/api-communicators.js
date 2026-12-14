@@ -36,8 +36,8 @@ export const checkAuth = async () => {
   return data;
 };
 
-export const createNote = async (title, content, createKey) => {
-  const res = await api.post("/notes/newNote", { title, content, ...(createKey ? { createKey } : {}) });
+export const createNote = async (title, content, createKey, formatting) => {
+  const res = await api.post("/notes/newNote", { title, content, createKey, formatting });
   if (res.status !== 201) {
     throw new Error("Note Creation Failed");
   }
@@ -63,8 +63,8 @@ export const deleteUserNote = async (noteID, expectedRevision) => {
   return data;
 };
 
-export const updateUserNote = async (content, noteID, expectedRevision) => {
-  const res = await api.patch("/notes/updateNote", { content, noteID, expectedRevision });
+export const updateUserNote = async (content, noteID, expectedRevision, formatting) => {
+  const res = await api.patch("/notes/updateNote", { content, noteID, expectedRevision, formatting });
   if (res.status !== 200) {
     throw new Error("Unable to Update Note");
   }

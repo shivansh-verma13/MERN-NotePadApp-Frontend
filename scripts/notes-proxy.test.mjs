@@ -34,7 +34,7 @@ test("proxy fails closed on configuration, oversize bodies, redirects and transp
   let calls = 0;
   const proxy = createProxy({ secret, fetchImpl: async () => { calls++; return new Response(null, { status: 302, headers: { Location: "https://evil.test" } }); } });
   assert.equal((await proxy(req(), { ip: "not-an-IP" })).status, 503);
-  assert.equal((await proxy(new Request("https://notes.example.test/notepad/notes/newNote", { method: "POST", body: "x".repeat(128 * 1024 + 1) }), { ip: "192.0.2.1" })).status, 413);
+  assert.equal((await proxy(new Request("https://notes.example.test/notepad/notes/newNote", { method: "POST", body: "x".repeat(256 * 1024 + 1) }), { ip: "192.0.2.1" })).status, 413);
   assert.equal(calls, 0);
   assert.equal((await proxy(req(), { ip: "192.0.2.1" })).status, 502);
   const unavailable = createProxy({ secret, fetchImpl: async () => { throw new Error("private transport detail"); } });
@@ -63,4 +63,18 @@ test("proxy rejects an interrupted upload without forwarding its partial body", 
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await response.json(), { message: "Unable to read request body. Please retry." });
   assert.equal(calls, 0);
+});
+
+test("only note writes can forward formatting payloads above the default limit", async () => {
+  const secret = randomBytes(32).toString("hex");
+  const body = JSON.stringify({ content: "x".repeat(150 * 1024) });
+  const proxy = createProxy({ secret, fetchImpl: async (_url, options) => {
+    assert.equal(options.body.length, Buffer.byteLength(body));
+    return new Response(null, { status: 204 });
+  } });
+  const request = (path, method) => new Request("https://notes.example.test/notepad/" + path, { method, body });
+  const context = { ip: "192.0.2.1" };
+  assert.equal((await proxy(request("notes/newNote", "POST"), context)).status, 204);
+  assert.equal((await proxy(request("notes/updateNote", "PATCH"), context)).status, 204);
+  assert.equal((await proxy(request("research/preview", "POST"), context)).status, 413);
 });
