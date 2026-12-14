@@ -184,7 +184,7 @@ export function RecoveryEmailSetup({ disabled }) {
   }
   const prompt = !info.email && !dismissed;
   return <div className={"notes-email-setup" + (prompt ? " notes-email-setup--prompt" : "")}>
-    {prompt && <p>Forgot passwords happen. Add a verified email so you can get back into Notes.</p>}
+    {prompt && <p>Add a verified email so you can get back into Notes if you forget your password.</p>}
     <button type="button" className="bright-secondary" disabled={disabled} onClick={() => dialog.current?.showModal()}>{info.email ? "Manage recovery email" : "Set up recovery email"}</button>
     {prompt && <button type="button" className="bright-secondary" onClick={() => setDismissed(true)}>Not now</button>}
     <dialog ref={dialog} className="notes-recovery-dialog" aria-labelledby="notes-email-setup-heading"

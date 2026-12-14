@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { BrowserRouter, MemoryRouter } from "react-router-dom";
 import EmailRecoveryPage, { EmailResetOption, RecoveryEmailSetup } from "./EmailRecovery";
 import {
@@ -50,6 +51,7 @@ test("requires matching new passwords and never puts the token into the form act
   const entry = "/account/recovery?action=reset#token=" + token;
   const password = "a long synthetic password";
   render(<MemoryRouter initialEntries={[entry]}><EmailRecoveryPage /></MemoryRouter>);
+  expect(screen.getByRole("form", { name: "Set a new password" })).not.toHaveAttribute("action");
   fireEvent.change(screen.getByLabelText("New password"), { target: { value: password } });
   fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "different synthetic password" } });
   fireEvent.click(screen.getByRole("button", { name: "Change password" }));
@@ -73,7 +75,7 @@ test("prompts an existing signed-in user to enroll without forcing them to do so
   fireEvent.click(screen.getByRole("button", { name: "Set up recovery email" }));
   fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "owner@example.test" } });
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "synthetic password" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send verification link" }));
-  await waitFor(() => expect(enrollRecoveryEmail).toHaveBeenCalledWith("owner@example.test", "synthetic password"));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send verification link" })));
+  expect(enrollRecoveryEmail).toHaveBeenCalledWith("owner@example.test", "synthetic password");
   expect(await screen.findByRole("status")).toHaveTextContent("Check your inbox");
 });
