@@ -9,7 +9,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
-import { useBlocker, useNavigate } from "react-router-dom";
+import { useBlocker, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { createNote, deleteUserNote, getAllUserNotes, updateUserNote } from "../helpers/api-communicators";
 import NoteEditor from "./NoteEditor";
@@ -76,6 +76,8 @@ function NotesWorkspace({ auth }) {
   const editorTitle = useRef(null);
   const editorBody = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialLinkedNote = useRef(new URLSearchParams(location.search).get('note'));
   const dirty = draft && ((!draft.noteId && draft.title !== draft.base.title) ||
     draft.content !== draft.base.content || !sameFormatting(draft.formatting, draft.base.formatting) || conflict || createUncertain);
   const blocked = useBlocker(Boolean(dirty || mutation) && auth?.isLoggedIn === true);
@@ -321,7 +323,9 @@ function NotesWorkspace({ auth }) {
         if (session.current !== owner) return;
         const notes = readLibrary(response.userNotes);
         setListItems(notes);
-        setDraft(notes[0] ? startDraft(notes[0]) : null);
+        const linked = notes.find(note => note?._id === initialLinkedNote.current);
+        initialLinkedNote.current = null;
+        setDraft(linked || notes[0] ? startDraft(linked ?? notes[0]) : null);
         setNotesStatus("ready");
       } catch {
         if (session.current === owner) setNotesStatus("error");
