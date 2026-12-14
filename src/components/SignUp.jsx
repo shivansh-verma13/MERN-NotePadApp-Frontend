@@ -1,3 +1,4 @@
+import { PasswordReset } from "./PasswordRecovery.jsx";
 import { useEffect, useRef, useState } from "react";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -20,7 +21,9 @@ function accountError(error, fallback, registering = false) {
 
 export default function SignUp() {
   const [params, setParams] = useSearchParams();
+  const resetting = params.get("mode") === "reset";
   const registering = params.get("mode") !== "login";
+  const [accountId, setAccountId] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -44,6 +47,7 @@ export default function SignUp() {
     setErrorMessage("");
     try {
       if (registering) await auth.register(name, username, password);
+      else if (accountId) await auth.login(username, password, accountId.trim());
       else await auth.login(username, password);
     } catch (error) {
       if (registering && error?.response?.status === 409) {
@@ -72,6 +76,7 @@ export default function SignUp() {
       </div>
       <main className="bright-auth-main">
         <div className="bright-auth-card">
+          {resetting ? <PasswordReset onBack={() => setParams({ mode: "login" }, { replace: true })} /> : <>
           <h1 tabIndex={-1} ref={title}>{action}</h1>
           <form aria-label={action} aria-busy={pending} onSubmit={submit}>
             {registering && <div className="bright-field">
@@ -92,6 +97,10 @@ export default function SignUp() {
                 onChange={event => setPassword(event.target.value)} />
               {registering && <p id="bright-password-help">Use at least 6 characters.</p>}
             </div>
+            {!registering && <details className="notes-recovery-extra"><summary>Use an account ID</summary><div className="bright-field">
+              <label htmlFor="notes-login-account-id">Account ID (optional)</label>
+              <input id="notes-login-account-id" value={accountId} onChange={event => setAccountId(event.target.value)} maxLength={24} pattern="[a-f0-9]{24}" />
+            </div></details>}
             {errorMessage && <p className="bright-auth-error" role="alert">{errorMessage}</p>}
             <button className="bright-primary" type="submit" disabled={pending}>
               {pending ? registering ? "Creating account…" : "Logging in…" : action}
@@ -101,6 +110,8 @@ export default function SignUp() {
             {registering ? "Already have an account?" : "New here?"}{" "}
             <button type="button" disabled={pending} onClick={switchMode}>{registering ? "Log in" : "Create account"}</button>
           </p>
+          {!registering && <button className="bright-primary notes-recovery-back" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
+          </>}
         </div>
       </main>
     </div>

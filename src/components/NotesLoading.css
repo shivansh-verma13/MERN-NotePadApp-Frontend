@@ -1,0 +1,89 @@
+.notes-session-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.notes-session-loading-card {
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  width: min(100%, 25rem);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  background: var(--bright-white);
+  border: 1px solid var(--bright-line);
+  border-radius: 1rem;
+}
+.notes-loading-status {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: 0;
+  color: var(--bright-muted);
+}
+.notes-loading-indicator {
+  display: inline-block;
+  vertical-align: -.15em;
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: notes-loading-spin .9s linear 5;
+}
+.bright-save-status .notes-loading-indicator,
+.bright-profile-options .notes-loading-indicator,
+.bright-editor-feedback .notes-loading-indicator { margin-inline-end: .4em; }
+
+.notes-library-skeleton { margin-top: 1rem; }
+.notes-skeleton-block {
+  display: block;
+  height: .75rem;
+  border-radius: .3rem;
+  background: var(--bright-line);
+  background: color-mix(in srgb, var(--bright-line) 75%, var(--bright-paper));
+  animation: notes-loading-pulse 1.4s ease-in-out 3;
+}
+.notes-library-skeleton-search {
+  height: var(--bright-toolbar-height);
+  margin-bottom: clamp(1rem, 2vw, 1.6rem);
+  border-radius: .6rem;
+}
+.notes-library-skeleton-row {
+  display: grid;
+  align-content: center;
+  gap: .55rem;
+  min-height: clamp(5.65rem, 8.15vw, 7.65rem);
+  padding: .75rem clamp(.7rem, 1.15vw, 1.05rem);
+}
+.notes-library-skeleton-row span:first-child { width: 58%; height: 1rem; }
+.notes-library-skeleton-row span:last-child { width: 82%; }
+.notes-library-skeleton li:nth-child(2) .notes-library-skeleton-row span { width: 68%; }
+.notes-library-skeleton li:nth-child(3) .notes-library-skeleton-row span { width: 48%; }
+
+.notes-editor-skeleton-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--bright-toolbar-height);
+  padding-inline: var(--bright-panel-space);
+  background: var(--bright-paper);
+  border-bottom: 1px solid var(--bright-line);
+}
+.notes-editor-skeleton-toolbar span { width: 4.5rem; height: 1rem; }
+.notes-editor-skeleton-page { display: grid; gap: 1rem; padding: var(--bright-panel-space); }
+.notes-editor-skeleton-page .notes-editor-skeleton-title { width: min(20rem, 65%); height: 1.6rem; margin-bottom: 1.1rem; }
+.notes-editor-skeleton-page span:nth-child(2) { width: 84%; }
+.notes-editor-skeleton-page span:nth-child(3) { width: 71%; }
+.notes-editor-skeleton-page span:nth-child(4) { width: 42%; }
+
+@keyframes notes-loading-spin { to { transform: rotate(360deg); } }
+@keyframes notes-loading-pulse { 50% { opacity: .62; } }
+@media (max-width: 920px) {
+  .notes-library-skeleton-row { min-height: 5.1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-loading-indicator, .notes-skeleton-block { animation: none; }
+}

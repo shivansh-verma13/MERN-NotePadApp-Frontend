@@ -78,9 +78,9 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const login = async (username, password) => {
+  const login = async (username, password, accountId) => {
     const attempt = ++generation.current;
-    const data = await userLogin(username, password);
+    const data = await (accountId ? userLogin(username, password, accountId) : userLogin(username, password));
     finishAuth(attempt);
     setUsername(data.name);
     setSessionVersion(previous => previous + 1);
