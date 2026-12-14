@@ -83,7 +83,7 @@ test("recovery actions preserve provenance and responses are never cacheable", a
   const proxy = createProxy({
     secret: randomBytes(32).toString("hex"),
     fetchImpl: async (url, { headers, body }) => {
-      assert.match(url, /^https:\/\/notepadapp\.onrender\.com\/notepad\/user\/(recovery-code|password-reset)$/);
+      assert.match(url, /^https:\/\/notepadapp\.onrender\.com\/notepad\/user\/(recovery-code|password-reset|email-recovery\/(enroll|verify|request-reset|confirm-reset))$/);
       assert.equal(headers.get("X-Notes-Request"), "1");
       assert.equal(headers.get("Origin"), "https://notes.example.test");
       assert.ok(headers.get("X-Notes-Proxy-Signature"));
@@ -91,7 +91,7 @@ test("recovery actions preserve provenance and responses are never cacheable", a
       return new Response("synthetic-response", { headers: { "Cache-Control": "public, max-age=3600" } });
     },
   });
-  for (const action of ["recovery-code", "password-reset"]) {
+  for (const action of ["recovery-code", "password-reset", "email-recovery/enroll", "email-recovery/verify", "email-recovery/request-reset", "email-recovery/confirm-reset"]) {
     const response = await proxy(new Request("https://notes.example.test/notepad/user/" + action, {
       method:"POST", body:"{}", headers: { Origin: "https://notes.example.test", "X-Notes-Request": "1" },
     }), { ip:"192.0.2.5" });

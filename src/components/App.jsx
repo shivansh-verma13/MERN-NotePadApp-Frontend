@@ -1,3 +1,4 @@
+import { RecoveryEmailSetup } from "./EmailRecovery";
 import { RecoverySettings } from "./PasswordRecovery.jsx";
 import { useEffect, useRef, useState } from "react";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
@@ -376,6 +377,7 @@ function NotesWorkspace({ auth }) {
       <main className="bright-notes" hidden={view !== "notes"}>
         <section className="bright-library" aria-labelledby="bright-library-heading">
           <h1 id="bright-library-heading" className="bright-visually-hidden" tabIndex={-1} ref={libraryHeading}>All notes</h1>
+          {auth.emailRecoveryEnabled && <RecoveryEmailSetup key={auth.sessionVersion} disabled={busy} />}
           {notesStatus === "loading" && <LibraryLoading />}
           {notesStatus === "error" && <div className="bright-library-message">
             <p role="alert">Your notes could not be loaded.</p>

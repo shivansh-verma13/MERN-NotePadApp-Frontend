@@ -41,3 +41,7 @@ If the frontend needs a newer API, update the minimum backend commit in [the rel
 ## Reset a forgotten password
 
 While signed in, open the account menu, choose **Password recovery**, confirm your current password, and save the one-time code somewhere private. At sign-in, choose **Forgot password?** to use the code and set a new password. Save the new code shown after reset and sign in again. For an account with a duplicate legacy username, use the part before the dot as the optional account ID at login. Accounts without a previously saved recovery code cannot reset their password from the sign-in page.
+
+### Verified-email recovery
+
+When the backend has a verified mail sender configured, signed-in users are prompted to add a recovery email. They re-enter their current password, then follow the email link and explicitly confirm their address. On the login page, **Forgot password? → Use a verified email instead** sends a reset link after they enter their username and verified address. The email link expires after 30 minutes and works once. Saved recovery codes still work. This does not backfill email addresses for people who are already locked out.

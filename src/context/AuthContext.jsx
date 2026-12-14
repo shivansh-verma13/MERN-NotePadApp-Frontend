@@ -14,6 +14,7 @@ function readEpoch() {
 
 export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState("");
+  const [emailRecoveryEnabled, setEmailRecoveryEnabled] = useState(false);
   const [status, setStatus] = useState("loading");
   const generation = useRef(0);
   const epoch = useRef(null);
@@ -27,6 +28,7 @@ export const AuthProvider = ({ children }) => {
       const data = await checkAuth();
       if (attempt !== generation.current) return;
       setUsername(data.name);
+      setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
       setSessionVersion(previous => previous + 1);
       setStatus("authenticated");
     } catch (error) {
@@ -83,6 +85,7 @@ export const AuthProvider = ({ children }) => {
     const data = await (accountId ? userLogin(username, password, accountId) : userLogin(username, password));
     finishAuth(attempt);
     setUsername(data.name);
+    setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
     setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
@@ -92,6 +95,7 @@ export const AuthProvider = ({ children }) => {
     const data = await userSignUp(name, username, password);
     finishAuth(attempt);
     setUsername(data.userName);
+    setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
     setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
@@ -104,6 +108,6 @@ export const AuthProvider = ({ children }) => {
     setStatus("anonymous");
   };
 
-  return <AuthContext.Provider value={{ username, sessionVersion, status, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ username, sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

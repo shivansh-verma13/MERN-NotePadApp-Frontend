@@ -1,0 +1,19 @@
+.notes-email-setup {
+  padding: .65rem .85rem;
+  margin: .25rem .65rem .65rem;
+  border-radius: .65rem;
+}
+.notes-email-setup--prompt {
+  border: 1px solid currentColor;
+}
+.notes-email-setup p {
+  margin: 0 0 .55rem;
+  overflow-wrap: anywhere;
+}
+.notes-email-setup button + button {
+  margin-inline-start: .45rem;
+}
+.notes-recovery-switch {
+  margin-top: 1rem;
+  line-height: 1.5;
+}

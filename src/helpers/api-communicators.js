@@ -83,3 +83,11 @@ export const confirmResearch = async (previewId, signal) =>
 
 export const createRecoveryCode = async password => (await api.post("/user/recovery-code", { password })).data;
 export const resetAccountPassword = async (code, newPassword) => (await api.post("/user/password-reset", { code, newPassword })).data;
+
+const recoveryEmailBase = "/user/email-recovery";
+export const getEmailRecoveryCapability = async signal => (await api.get(recoveryEmailBase + "/capability", { signal })).data;
+export const getEmailRecoverySettings = async signal => (await api.get(recoveryEmailBase + "/settings", { signal })).data;
+export const enrollRecoveryEmail = async (email, password) => (await api.post(recoveryEmailBase + "/enroll", { email, password })).data;
+export const requestEmailReset = async (username, email, accountId) => (await api.post(recoveryEmailBase + "/request-reset", { username, email, accountId })).data;
+export const verifyRecoveryEmail = async token => (await api.post(recoveryEmailBase + "/verify", { token })).data;
+export const confirmEmailReset = async (token, newPassword) => (await api.post(recoveryEmailBase + "/confirm-reset", { token, newPassword })).data;
