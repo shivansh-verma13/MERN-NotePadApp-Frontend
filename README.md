@@ -1,15 +1,15 @@
 # Notes
 
-Notes is a private notebook with search, rich text formatting, and source-linked PDF notes. The public homepage includes a guided sample notebook you can try without signing in.
+Write notes, add text from PDFs, and find the passages you saved. Try the sample notebook on the homepage before signing in.
 
 [Open Notes](https://nottepaddapp.netlify.app/) · [Backend repository](https://github.com/shivansh-verma13/NotepadAppBackend)
 
-## What you can do
+## Using Notes
 
-- Write and search your notes. Bold, italic, underline, and text colors save with the note and sync across devices.
-- Drop in a PDF and select pages to add to a note. The PDF is read in the browser. Notes saves the text you choose to add.
-- Find passages across selected notes, pin useful quotes, and jump back to the original text.
-- On the owner review account, preview and approve exact excerpts before sending them to Cloudflare for an answer or PDF summary. Citations point to the source text.
+- Notes saves bold, italics, underline, and text color with each note. Open the same note on another device to see its formatting.
+- Drop a PDF into the editor and choose pages to add. Your browser reads the file. Notes saves the text you add.
+- Use **Find in notes** to search selected notes. Pin a quote or jump back to its source.
+- The owner review account can ask Cloudflare to answer a question or summarize PDF text. Notes shows the excerpts first. You choose whether to send them.
 
 ## Run locally
 
@@ -32,4 +32,6 @@ npm run build
 npm run test:toolchain
 ```
 
-Netlify builds production from `master`. The [release gate](scripts/notes-release.mjs) waits for GitHub checks on the exact frontend commit and a compatible Render backend whose own checks passed. When the build publishes, GitHub checks the live commit, homepage, and signed-out API response. For a frontend change that requires a newer API, update the minimum compatible backend commit in the release gate.
+Netlify builds `master` after GitHub checks pass for that commit and Render is serving a compatible backend that passed its checks. After publication, GitHub verifies the live commit, the homepage, and the signed-out API response.
+
+If the frontend needs a newer API, update the minimum backend commit in [the release script](scripts/notes-release.mjs).
