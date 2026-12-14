@@ -837,11 +837,11 @@ test("the PDF sources trigger opens a separate panel and closes without submitti
 test("meeting-note links select a matching note from the signed-in library", async () => {
   route.search = "?note=synthetic-b";
   await showNotes();
-  expect(title()).toHaveValue("Groceries");
+  expect(screen.getByRole("heading", { name: "Groceries" })).toBeVisible();
 });
 
 test("meeting-note links cannot pull a note outside the signed-in library", async () => {
   route.search = "?note=not-in-library";
   await showNotes();
-  expect(title()).toHaveValue("Travel plans");
+  expect(screen.getByRole("heading", { name: "Travel plans" })).toBeVisible();
 });
