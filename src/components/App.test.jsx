@@ -88,7 +88,10 @@ test("loading is distinct from an empty library and ignores a response after unm
   getAllUserNotes.mockReturnValueOnce(read.promise);
   const { unmount } = render(<App />);
   expect(screen.getByRole("status")).toHaveTextContent("Loading your notes");
-  expect(screen.getByRole("region", { name: "Note editor" })).toHaveAttribute("aria-busy", "true");
+  const editor = screen.getByRole("region", { name: "Note editor" });
+  expect(editor).toHaveAttribute("aria-busy", "true");
+  expect(editor.querySelector(".notes-editor-skeleton")).toHaveAttribute("aria-hidden", "true");
+  expect(editor.querySelectorAll(".notes-editor-skeleton-ruled .notes-skeleton-block")).toHaveLength(4);
   expect(screen.queryByRole("list", { name: "Your notes" })).not.toBeInTheDocument();
   expect(screen.queryByText(/No notes yet/)).not.toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
@@ -182,6 +185,7 @@ test("notes wait for session restoration without redirect or a premature API cal
   render(<App />);
   expect(screen.getByRole("main")).toContainElement(screen.getByRole("status"));
   expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
+  expect(screen.getByRole("main").querySelector(".notes-session-loading-rule")).toHaveAttribute("aria-hidden", "true");
   expect(screen.queryByText("Loading your notes…")).not.toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(getAllUserNotes).not.toHaveBeenCalled();
@@ -213,6 +217,8 @@ test("a delayed create rejects duplicate saves and overlapping note actions, wit
   expect(createNote).toHaveBeenCalledTimes(1);
   expect(readNoteDocument(body().editor.state.doc).content).toBe("Expenses");
   expect(button("Saving…")).toBeDisabled();
+  expect(status("Save status")).toHaveClass("notes-save-in-progress");
+  expect(status("Save status").querySelector(".notes-loading-indicator")).toHaveAttribute("aria-hidden", "true");
   expect(button("New note")).toBeDisabled();
   expect(button("Travel plans")).toBeDisabled();
   type(screen.getByRole("searchbox"), "Travel");
