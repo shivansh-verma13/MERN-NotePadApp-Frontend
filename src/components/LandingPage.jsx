@@ -35,7 +35,7 @@ function PrimaryLink({ signedIn }) {
 }
 
 function NotebookExample() {
-  const [chapter, setChapter] = useState(0);
+  const [{ chapter, direction }, setSlide] = useState({ chapter: 0, direction: 1 });
   const [added, setAdded] = useState(false);
   const [sampleText, setSampleText] = useState("Walk the platform before the first service. Note where the queue starts and whether the east entrance stays clear.");
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -57,14 +57,14 @@ function NotebookExample() {
     const rotation = window.setInterval(() => {
       if (document.hidden || stage.current?.matches(":hover") ||
         stage.current?.querySelector(".notes-landing-demo-tabs:focus-within, .notes-landing-window:focus-within")) return;
-      setChapter(current => (current + 1) % chapters.length);
+      setSlide(current => ({ chapter: (current.chapter + 1) % chapters.length, direction: 1 }));
     }, 4000);
     return () => window.clearInterval(rotation);
   }, [playing]);
 
   function selectChapter(index) {
     setPlaying(false);
-    setChapter(index);
+    setSlide(current => index === current.chapter ? current : { chapter: index, direction: index > current.chapter ? 1 : -1 });
   }
   const panel = useRef(null);
   const focusResult = useRef(false);
@@ -104,7 +104,7 @@ function NotebookExample() {
         </button>
       </div>
     </div>
-    <div className="notes-landing-demo-tabs" role="tablist" aria-label="Notebook examples">
+    <div className="notes-landing-demo-tabs" role="tablist" aria-label="Notebook examples" style={{ "--nl-active-tab": chapter }}>
       {chapters.map(({ label, icon: Icon }, index) => <button key={label}
         ref={element => { tabs.current[index] = element; }}
         id={"notes-demo-tab-" + index} role="tab" aria-controls="notes-demo-panel"
@@ -122,7 +122,7 @@ function NotebookExample() {
           <li><strong>Reading list</strong><small>Pick up where I left off</small></li>
         </ul>
       </aside>
-      <div key={chapter} ref={panel} className="notes-landing-demo" id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
+      <div key={chapter} ref={panel} className="notes-landing-demo" style={{ "--nl-slide-direction": direction }} id="notes-demo-panel" role="tabpanel" aria-labelledby={"notes-demo-tab-" + chapter} tabIndex={0}>
         <div className="notes-landing-demo-heading">
           <h3>{channelTitle(chapter)}</h3>
         </div>

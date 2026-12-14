@@ -184,7 +184,19 @@ body { margin: 0; }
 .notes-landing-demo-action svg { font-size: 1rem; }
 .notes-landing-demo .notes-landing-demo-status { color: var(--nl-muted); font-size: .8rem; min-height: 1.2rem; margin-top: .42rem; }
 
-.notes-landing-demo-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-bottom: .85rem; }
+.notes-landing-demo-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; --nl-tab-gap: .4rem; gap: var(--nl-tab-gap); margin-bottom: .85rem; }
+.notes-landing-demo-tabs::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: -.34rem;
+  width: calc((100% - 2 * var(--nl-tab-gap)) / 3);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--nl-gold);
+  translate: calc(var(--nl-active-tab) * (100% + var(--nl-tab-gap))) 0;
+  pointer-events: none;
+}
 .notes-landing-demo-tabs button {
   display: flex;
   align-items: center;
@@ -242,7 +254,7 @@ body { margin: 0; }
   .notes-landing-stage-controls > span { font-size: .68rem; }
   .notes-landing-window { grid-template-columns: minmax(0, 1fr); min-height: 16rem; }
   .notes-landing-library { display: none; }
-  .notes-landing-demo-tabs { gap: .25rem; margin-bottom: .6rem; }
+  .notes-landing-demo-tabs { --nl-tab-gap: .25rem; margin-bottom: .6rem; }
   .notes-landing-demo-tabs button { gap: .22rem; padding-inline: .25rem; }
   .notes-landing-demo-tabs svg { display: none; }
   .notes-landing-close > div { align-items: flex-start; flex-direction: column; }
@@ -269,9 +281,10 @@ body { margin: 0; }
   }
 
   .notes-landing-demo {
-    animation: notes-landing-enter 120ms ease-out both;
-    --nl-entrance-offset: 5px;
+    animation: notes-landing-slide 235ms cubic-bezier(.18, .8, .24, 1) both;
   }
+
+  .notes-landing-demo-tabs::after { transition: translate 235ms cubic-bezier(.18, .8, .24, 1); }
 
   .notes-landing-demo-tabs button, .notes-landing-demo-action {
     transition: background-color 120ms ease, border-color 120ms ease, scale 110ms ease-out;
@@ -290,4 +303,9 @@ body { margin: 0; }
 @keyframes notes-landing-highlight {
   from { background-color: transparent; }
   to { background-color: #faebae; }
+}
+
+@keyframes notes-landing-slide {
+  from { opacity: .2; transform: translateX(calc(var(--nl-slide-direction) * clamp(14px, 3vw, 30px))); }
+  to { opacity: 1; transform: none; }
 }
