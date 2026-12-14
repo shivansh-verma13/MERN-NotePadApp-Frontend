@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import EditNoteOutlinedIcon from "@mui/icons-material/EditNoteOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import PauseIcon from "@mui/icons-material/Pause";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SearchIcon from "@mui/icons-material/Search";
 import { useAuth } from "../context/AuthContext";
 import "@fontsource/instrument-serif/latin-400.css";
@@ -37,7 +39,33 @@ function NotebookExample() {
   const [added, setAdded] = useState(false);
   const [sampleText, setSampleText] = useState("Walk the platform before the first service. Note where the queue starts and whether the east entrance stays clear.");
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [playing, setPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const stage = useRef(null);
   const tabs = useRef([]);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function respectPreference(event) {
+      if (event.matches) setPlaying(false);
+    }
+    preference.addEventListener("change", respectPreference);
+    return () => preference.removeEventListener("change", respectPreference);
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const rotation = window.setInterval(() => {
+      if (document.hidden || stage.current?.matches(":hover") ||
+        stage.current?.querySelector(".notes-landing-demo-tabs:focus-within, .notes-landing-window:focus-within")) return;
+      setChapter(current => (current + 1) % chapters.length);
+    }, 6000);
+    return () => window.clearInterval(rotation);
+  }, [playing]);
+
+  function selectChapter(index) {
+    setPlaying(false);
+    setChapter(index);
+  }
   const panel = useRef(null);
   const focusResult = useRef(false);
 
@@ -50,7 +78,7 @@ function NotebookExample() {
   function findAddedPassage() {
     focusResult.current = true;
     setSourceOpen(true);
-    setChapter(2);
+    selectChapter(2);
   }
 
   function moveTab(event, index) {
@@ -61,21 +89,27 @@ function NotebookExample() {
     }[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    setChapter(target);
+    selectChapter(target);
     tabs.current[target]?.focus();
   }
 
-  return <section className="notes-landing-stage" aria-labelledby="notes-example-title">
+  return <section ref={stage} className="notes-landing-stage" aria-labelledby="notes-example-title">
     <div className="notes-landing-stage-heading">
       <h2 id="notes-example-title">Try a sample notebook</h2>
-      <span>Fictional example</span>
+      <div className="notes-landing-stage-controls">
+        <span>Fictional example</span>
+        <button className="notes-landing-playback" type="button" aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+          title={playing ? "Pause slideshow" : "Play slideshow"} onClick={() => setPlaying(current => !current)}>
+          {playing ? <PauseIcon aria-hidden="true" /> : <PlayArrowIcon aria-hidden="true" />}
+        </button>
+      </div>
     </div>
     <div className="notes-landing-demo-tabs" role="tablist" aria-label="Notebook examples">
       {chapters.map(({ label, icon: Icon }, index) => <button key={label}
         ref={element => { tabs.current[index] = element; }}
         id={"notes-demo-tab-" + index} role="tab" aria-controls="notes-demo-panel"
         type="button" aria-selected={chapter === index} tabIndex={chapter === index ? 0 : -1}
-        onClick={() => setChapter(index)} onKeyDown={event => moveTab(event, index)}>
+        onClick={() => selectChapter(index)} onKeyDown={event => moveTab(event, index)}>
         <Icon aria-hidden="true" />{label}
       </button>)}
     </div>
@@ -100,7 +134,7 @@ function NotebookExample() {
             <div><strong>Station survey.pdf</strong><small>Source for this note</small></div>
           </div>
           <p className="notes-landing-demo-tip">Try <button type="button" onClick={() => {
-            setChapter(1);
+            selectChapter(1);
             tabs.current[1]?.focus();
           }}>Bring in a PDF</button> to add a page to this note.</p>
         </>}
