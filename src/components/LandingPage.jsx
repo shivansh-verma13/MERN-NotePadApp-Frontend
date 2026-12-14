@@ -11,6 +11,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import { useAuth } from "../context/AuthContext";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./NotesLanding.css";
+import NotesFieldGuide from "./NotesFieldGuide";
 
 const chapters = [
   { label: "Write a note", icon: EditNoteOutlinedIcon },
@@ -286,6 +287,7 @@ export default function LandingPage() {
           })}
         </div>
       </section>
+      <div className="notes-landing-width"><NotesFieldGuide /></div>
       <section className="notes-landing-close">
         <div className="notes-landing-width">
           <h2>What’s on your mind?</h2>

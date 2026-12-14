@@ -1,0 +1,120 @@
+.notes-guide {
+  --guide-ink: #18211d;
+  --guide-quiet: #47534f;
+  --guide-paper: #f4efdc;
+  --guide-outline: #d8d4c5;
+  --guide-mustard: #edbf42;
+  --guide-accent: #6b5100;
+  color: var(--guide-ink);
+  min-width: 0;
+  margin-block: clamp(1.5rem, 5vw, 4rem);
+}
+.notes-guide [hidden] { display: none !important; }
+.notes-guide-intro { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
+.notes-guide-intro h2, .notes-guide-reading h3 {
+  margin: .2em 0;
+  color: var(--guide-ink);
+  font: 400 clamp(2rem, 6vw, 3.25rem)/1 "Instrument Serif", Georgia, serif;
+}
+.notes-guide p { margin: 0; }
+.notes-guide-intro p:not(.notes-guide-kicker), .notes-guide-copy { color: var(--guide-quiet); }
+.notes-guide-kicker, .notes-guide-stage-label {
+  color: var(--guide-accent);
+  font: 700 .75rem/1.4 system-ui, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.notes-guide button {
+  cursor: pointer;
+  min-height: 44px;
+  padding: .42rem .76rem;
+  border: 1px solid transparent;
+  border-radius: .52rem;
+  color: var(--guide-ink);
+  font: 650 .9rem/1.3 system-ui, sans-serif;
+  text-align: center;
+}
+.notes-guide button:hover { filter: brightness(.94); }
+.notes-guide :is(button, h3):focus-visible { outline: 2px solid var(--guide-accent); outline-offset: 3px; }
+.notes-guide button.notes-guide-launch { flex-shrink: 0; background: #fffdf5; border-color: var(--guide-outline); }
+.notes-guide button.notes-guide-next { background: var(--guide-mustard); }
+.notes-guide button.notes-guide-quiet { background: transparent; border-color: var(--guide-outline); }
+.notes-guide-card {
+  display: grid;
+  grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+  min-height: 18rem;
+  background: #fffefb;
+  border: 1px solid var(--guide-outline);
+  border-radius: .9rem;
+  overflow: hidden;
+}
+.notes-guide-stage {
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+  gap: .9rem;
+  padding: clamp(.9rem, 3vw, 1.75rem);
+  background: var(--guide-paper);
+}
+.notes-guide-stage-label { justify-self: start; }
+.notes-guide-stage-label span { padding-inline: .3em; }
+.notes-guide-stage-art { position: relative; margin: .25rem 1rem; animation: notes-guide-illustrate .35s ease-out both; }
+.notes-guide-sheet {
+  display: grid;
+  align-content: center;
+  width: 4.9rem;
+  height: 6.4rem;
+  gap: .65rem;
+  padding: .85rem;
+  background: #fffefb;
+  border: 1px solid var(--guide-accent);
+  border-radius: .55rem;
+}
+.notes-guide-sheet > span:not([class]) { height: 2px; background: var(--guide-outline); }
+.notes-guide-sheet > span:first-child:not([class]) { width: 85%; background: var(--guide-accent); }
+.notes-guide-sheet > span:nth-child(3):not([class]) { width: 68%; }
+.notes-guide-pdf-mark, .notes-guide-page-mark { color: var(--guide-accent); font: 700 .88rem/1.2 system-ui, sans-serif; }
+.notes-guide-stage-badge {
+  position: absolute;
+  right: -1.05rem;
+  bottom: -.4rem;
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  background: var(--guide-mustard);
+  color: var(--guide-ink);
+  border-radius: 50%;
+  font: 800 1.4rem/1 system-ui, sans-serif;
+}
+.notes-guide-stage-caption {
+  display: grid;
+  gap: .22rem;
+  color: var(--guide-quiet);
+  font: .8rem/1.35 system-ui, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.notes-guide-stage-caption strong { color: var(--guide-ink); }
+.notes-guide-ticks { display: flex; gap: .35rem; }
+.notes-guide-ticks span { width: 1.5rem; height: .26rem; border-radius: 1rem; background: #d2cbb5; }
+.notes-guide-ticks .notes-guide-tick-current { background: var(--guide-accent); }
+.notes-guide-reading { display: flex; min-width: 0; flex-direction: column; padding: clamp(.9rem, 3.6vw, 2.2rem); }
+.notes-guide-reading h3 { font-size: clamp(1.8rem, 4vw, 2.65rem); }
+.notes-guide-controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: 1.2rem; }
+.notes-guide-controls .notes-guide-next { margin-inline-start: auto; }
+
+.notes-guide--compact { margin: 1.2rem 0 0; border-top: 1px solid var(--guide-outline); padding-top: .95rem; }
+.notes-guide--compact .notes-guide-intro { flex-wrap: wrap; align-items: start; gap: .6rem; }
+.notes-guide--compact .notes-guide-intro h2 { font-size: 1.65rem; }
+.notes-guide--compact .notes-guide-intro p:not(.notes-guide-kicker) { font-size: .87rem; }
+.notes-guide--compact .notes-guide-card { grid-template-columns: minmax(0, 1fr); }
+
+@keyframes notes-guide-illustrate { from { opacity: 0; transform: translateY(.4rem) scale(.96); } to { opacity: 1; transform: none; } }
+@media (max-width: 650px) {
+  .notes-guide-intro { flex-wrap: wrap; align-items: start; }
+  .notes-guide-card { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-guide-stage-art { animation: none; }
+}
