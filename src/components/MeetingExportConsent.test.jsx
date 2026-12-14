@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import {render,screen,fireEvent,act,waitFor} from "@testing-library/react";
 import {describe,expect,it,vi} from "vitest";
 import MeetingExportConsent from "./MeetingExportConsent.jsx";
