@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { useRef } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
