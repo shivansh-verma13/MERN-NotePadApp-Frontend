@@ -1,0 +1,2 @@
+[context.production]
+  command = "node scripts/notes-release.mjs gate && npm run build && node scripts/notes-release.mjs stamp"

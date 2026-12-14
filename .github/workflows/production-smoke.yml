@@ -1,0 +1,26 @@
+name: Notes production smoke
+on:
+  workflow_run:
+    workflows: [Notes frontend checks]
+    types: [completed]
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: notes-production-smoke
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/notes-release.mjs smoke "$RELEASE_SHA"
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
