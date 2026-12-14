@@ -58,6 +58,7 @@ test.each(["/auth", "/auth?mode=login"])("opens the auth-header guide in a dialo
   fireEvent.click(launch);
   const dialog = screen.getByRole("dialog", { name: "Try it with a sample PDF" });
   expect(launch).toHaveAttribute("aria-expanded", "true");
+  expect(dialog).toHaveAttribute("aria-modal", "true");
   await waitFor(() => expect(within(dialog).getByRole("heading", { name: "Create a note" })).toHaveFocus());
   fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
   expect(within(dialog).getByRole("heading", { name: "Open PDF sources" })).toHaveFocus();

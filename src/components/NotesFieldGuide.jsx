@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Dialog from "@mui/material/Dialog";
-import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import CloseIcon from "@mui/icons-material/Close";
@@ -115,16 +114,17 @@ export default function NotesFieldGuide({ dialog = false }) {
       TransitionProps={{ onEntered: () => heading.current?.focus({ preventScroll: true }) }}
       PaperProps={{
         id: id + "-dialog",
+        "aria-modal": true,
         className: "notes-guide notes-guide-dialog",
         sx: { m: { xs: 1, sm: 3 }, width: { xs: "calc(100% - 16px)", sm: "calc(100% - 48px)" },
           maxHeight: { xs: "calc(100% - 16px)", sm: "calc(100% - 48px)" } },
       }}>
-      <DialogTitle component="div" className="notes-guide-intro notes-guide-dialog-intro">
+      <div className="notes-guide-intro notes-guide-dialog-intro">
         <div>{intro}</div>
         <button type="button" className="notes-guide-quiet notes-guide-dialog-close" aria-label="Close field guide" onClick={dismiss}>
           <CloseIcon aria-hidden="true" />
         </button>
-      </DialogTitle>
+      </div>
       <DialogContent className="notes-guide-dialog-content">{card}</DialogContent>
     </Dialog>
   </>;
