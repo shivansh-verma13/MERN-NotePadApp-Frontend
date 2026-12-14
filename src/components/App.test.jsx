@@ -14,9 +14,10 @@ vi.mock("../helpers/api-communicators", () => ({
   deleteUserNote: vi.fn(),
   updateUserNote: vi.fn(),
 }));
-const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
+const { mockNavigate, route } = vi.hoisted(() => ({ mockNavigate: vi.fn(), route: { search: '' } }));
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
+  useLocation: () => route,
   useBlocker: () => ({ state: "unblocked" }),
 }));
 
@@ -26,7 +27,7 @@ beforeAll(() => {
   Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { route.search = ''; vi.resetAllMocks(); });
 
 const fixtures = [
   { _id: "synthetic-a", title: "Travel plans", content: "Book the train" },
@@ -831,4 +832,16 @@ test("the PDF sources trigger opens a separate panel and closes without submitti
   expect(panel).not.toBeVisible();
   expect(createNote).not.toHaveBeenCalled();
   expect(updateUserNote).not.toHaveBeenCalled();
+});
+
+test("meeting-note links select a matching note from the signed-in library", async () => {
+  route.search = "?note=synthetic-b";
+  await showNotes();
+  expect(title()).toHaveValue("Groceries");
+});
+
+test("meeting-note links cannot pull a note outside the signed-in library", async () => {
+  route.search = "?note=not-in-library";
+  await showNotes();
+  expect(title()).toHaveValue("Travel plans");
 });
