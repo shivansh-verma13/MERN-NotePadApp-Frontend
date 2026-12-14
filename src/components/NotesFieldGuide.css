@@ -104,11 +104,49 @@
 .notes-guide-controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: 1.2rem; }
 .notes-guide-controls .notes-guide-next { margin-inline-start: auto; }
 
-.notes-guide--compact { margin: 1.2rem 0 0; border-top: 1px solid var(--guide-outline); padding-top: .95rem; }
-.notes-guide--compact .notes-guide-intro { flex-wrap: wrap; align-items: start; gap: .6rem; }
-.notes-guide--compact .notes-guide-intro h2 { font-size: 1.65rem; }
-.notes-guide--compact .notes-guide-intro p:not(.notes-guide-kicker) { font-size: .87rem; }
-.notes-guide--compact .notes-guide-card { grid-template-columns: minmax(0, 1fr); }
+.notes-guide-header-button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding: .45rem .7rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  background: transparent;
+  color: var(--bright-muted);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.bright-auth-header .notes-guide-header-button {
+  color: var(--bright-muted);
+  font-size: .9rem;
+  font-weight: 650;
+}
+.notes-guide-header-button:hover { background: var(--bright-selection); color: var(--bright-ink); }
+.notes-guide.notes-guide-dialog { border-radius: .9rem; background: #fffefb; }
+.notes-guide .notes-guide-dialog-intro {
+  align-items: start;
+  flex-wrap: nowrap;
+  gap: .5rem;
+  margin: 0;
+  padding: clamp(.75rem, 3vw, 1.65rem);
+  font: 1rem/1.35 system-ui, sans-serif;
+}
+.notes-guide-dialog .notes-guide-intro h2 { font-size: clamp(1.65rem, 5vw, 2.65rem); }
+.notes-guide-dialog button.notes-guide-dialog-close {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+.notes-guide .notes-guide-dialog-content { padding: 0 clamp(.75rem, 3vw, 1.65rem) clamp(.75rem, 3vw, 1.65rem); }
+@media (max-width: 650px), (max-height: 610px) {
+  .notes-guide-dialog .notes-guide-stage { gap: .35rem; padding: .65rem; }
+  .notes-guide-dialog .notes-guide-sheet { width: 3.8rem; height: 4.2rem; gap: .35rem; padding: .55rem; }
+  .notes-guide-dialog .notes-guide-stage-badge { width: 1.8rem; height: 1.8rem; font-size: 1.05rem; }
+  .notes-guide-dialog .notes-guide-stage-caption { gap: .1rem; }
+  .notes-guide-dialog .notes-guide-card { min-height: auto; }
+}
 
 @keyframes notes-guide-illustrate { from { opacity: 0; transform: translateY(.4rem) scale(.96); } to { opacity: 1; transform: none; } }
 @media (max-width: 650px) {

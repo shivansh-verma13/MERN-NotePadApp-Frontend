@@ -72,9 +72,10 @@ export default function SignUp() {
 
   return (
     <div className="bright-screen bright-auth">
-      <div className="bright-auth-header">
+      <header className="bright-auth-header">
         <Link to="/" className="bright-brand"><AssignmentOutlinedIcon aria-hidden="true" />Note.</Link>
-      </div>
+        {!resetting && <NotesFieldGuide dialog />}
+      </header>
       <main className="bright-auth-main">
         <div className="bright-auth-card">
           {resetting ? <PasswordReset onBack={() => setParams({ mode: "login" }, { replace: true })} /> : <>
@@ -112,7 +113,6 @@ export default function SignUp() {
             <button type="button" disabled={pending} onClick={switchMode}>{registering ? "Log in" : "Create account"}</button>
           </p>
           {!registering && <button className="bright-primary notes-recovery-back" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
-          <NotesFieldGuide compact />
           </>}
         </div>
       </main>
