@@ -2,6 +2,7 @@ import React from "react";
 import App from "./components/App";
 import LandingPage from "./components/LandingPage";
 import SignUp from "./components/SignUp";
+import MeetingExportPilot from "./components/MeetingExportPilot";
 import EmailRecoveryPage from "./components/EmailRecovery";
 
 // Share the production route table with integration tests; authentication stays
@@ -11,5 +12,6 @@ export const routes = [
   { path: "/notes", element: <App /> },
   { path: "/auth", element: <SignUp /> },
   { path: "/account/recovery", element: <EmailRecoveryPage /> },
+  { path: "/export/meeting", element: <MeetingExportPilot meetingOrigin="https://videomeeet.netlify.app" /> },
   { path: "/*", element: <LandingPage /> },
 ];
