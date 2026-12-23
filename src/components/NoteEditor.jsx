@@ -1,17 +1,41 @@
+import { useEffect, useRef } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import SearchIcon from "@mui/icons-material/Search";
 import PdfSources from "./PdfSources";
 import { LoadingIndicator } from "./NotesLoading";
 import FormattedNoteBody from "./FormattedNoteBody";
+import RemindsMe from "./RemindsMe";
 import { appendNoteText } from "../helpers/pdf-note.js";
 
 export default function NoteEditor({
   draft, setDraft, dirty, saved, busy, mutation, error, deleteError,
   createUncertain, conflict, comparison, onCompare, onContinue,
-  titleRef, bodyRef, onBack, onSave, onDelete, onTrace, active, recheckSession,
+  titleRef, bodyRef, onBack, onSave, onDelete, onTrace, active, recheckSession, notes = [], onOpenNote, remind = true,
 }) {
   const isNew = !draft.noteId;
+  const menu = useRef(null);
+  useEffect(() => {
+    const closeOutside = event => {
+      if (menu.current && !menu.current.contains(event.target)) menu.current.open = false;
+    };
+    const closeOnEscape = event => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      menu.current.open = false;
+      menu.current.querySelector("summary").focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+  const closeMenu = () => {
+    menu.current.open = false;
+    menu.current.querySelector("summary").focus();
+  };
   const change = event => {
     const { name, value } = event.target;
     setDraft(previous => ({ ...previous, [name]: value }));
@@ -31,6 +55,7 @@ export default function NoteEditor({
         </button>
       </div>
     </div>
+    <div className="bright-sheet">
     <div className="bright-title-row">
       {isNew ? <>
         <label className="bright-visually-hidden" htmlFor="bright-note-title">Title</label>
@@ -39,12 +64,20 @@ export default function NoteEditor({
       </> : <h2 className="bright-title" ref={titleRef} tabIndex={-1}>{draft.title}</h2>}
       {!isNew && <div className="bright-note-actions">
         {onTrace && <button type="button" className="bright-icon" disabled={busy}
-          aria-label={"Find related passages from " + draft.title} title="Find related passages" onClick={onTrace}>
+          aria-label={"Find similar notes to " + draft.title} title="Find similar notes" onClick={onTrace}>
           <SearchIcon aria-hidden="true" />
         </button>}
-        <button className="bright-secondary bright-delete" type="button" disabled={busy} onClick={onDelete}>
-          <DeleteOutlineIcon aria-hidden="true" /><span>Delete note</span>
-        </button>
+        <details className="bright-note-menu" key={draft.noteId} ref={menu}>
+          <summary aria-label="More note actions" title="More note actions"><MoreHorizIcon aria-hidden="true" /></summary>
+          <div>
+            <button className="bright-secondary bright-delete" type="button" disabled={busy} onClick={() => {
+              closeMenu();
+              onDelete();
+            }}>
+              <DeleteOutlineIcon aria-hidden="true" /><span>Delete note</span>
+            </button>
+          </div>
+        </details>
       </div>}
     </div>
     {error && <p className="bright-editor-feedback bright-error" role="alert">{error}</p>}
@@ -54,9 +87,9 @@ export default function NoteEditor({
     </p>}
     {conflict && <div className="bright-editor-feedback">
       <button className="bright-secondary" type="button" onClick={onCompare} disabled={busy || comparison?.status === "loading"}>
-        {comparison?.status === "loading" ? <><LoadingIndicator />Loading latest note…</> : "Compare latest saved note"}
+        {comparison?.status === "loading" ? <><LoadingIndicator />Loading latest note…</> : "See the newer version"}
       </button>
-      {comparison?.status === "error" && <p role="alert">The latest note could not be loaded. Try again.</p>}
+      {comparison?.status === "error" && <p role="alert">The latest note could not be loaded. {comparison.message || "Try again."}</p>}
       {comparison?.status === "missing" && <p role="alert">This note is no longer available. Copy your draft before leaving.</p>}
     </div>}
     {comparison?.status === "ready" && <section className="bright-comparison" aria-label="Latest saved note">
@@ -79,5 +112,7 @@ export default function NoteEditor({
     <FormattedNoteBody key={"body-" + (draft.noteId ?? "new")} bodyRef={bodyRef} content={draft.content} formatting={draft.formatting}
       locked={Boolean(busy || conflict || createUncertain)} describedBy={createUncertain ? "bright-retry-help" : undefined}
       onChange={body => setDraft(previous => ({ ...previous, ...body }))} />
+    </div>
+    {remind && <RemindsMe key={draft.key} content={draft.content} notes={notes} noteId={draft.noteId} busy={busy} onOpen={onOpenNote} />}
   </form>;
 }

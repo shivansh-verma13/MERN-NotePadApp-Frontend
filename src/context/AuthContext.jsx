@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { checkAuth, userLogin, userLogout, userSignUp } from "../helpers/api-communicators";
+import { checkAuth, userLogin, userDeleteAccount, userLogout, userSignUp } from "../helpers/api-communicators";
 
 const AuthContext = createContext(null);
 const SESSION_EPOCH_KEY = "notes.session-epoch";
@@ -16,6 +16,7 @@ export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState("");
   const [emailRecoveryEnabled, setEmailRecoveryEnabled] = useState(false);
   const [status, setStatus] = useState("loading");
+  const [isOwner, setIsOwner] = useState(false);
   const generation = useRef(0);
   const epoch = useRef(null);
   const [sessionVersion, setSessionVersion] = useState(0);
@@ -29,6 +30,7 @@ export const AuthProvider = ({ children }) => {
       if (attempt !== generation.current) return;
       setUsername(data.name);
       setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
+      setIsOwner(data.inbox === true);
       setSessionVersion(previous => previous + 1);
       setStatus("authenticated");
     } catch (error) {
@@ -80,20 +82,23 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const login = async (username, password, accountId) => {
+  const login = async (username, password, accountId, turnstileToken) => {
     const attempt = ++generation.current;
-    const data = await (accountId ? userLogin(username, password, accountId) : userLogin(username, password));
+    const extra = turnstileToken ? [accountId, turnstileToken] : accountId ? [accountId] : [];
+    const data = await userLogin(username, password, ...extra);
     finishAuth(attempt);
     setUsername(data.name);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
+    setIsOwner(data.inbox === true);
     setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
 
-  const register = async (name, username, password) => {
+  const register = async (name, username, password, turnstileToken) => {
     const attempt = ++generation.current;
-    const data = await userSignUp(name, username, password);
+    const data = await userSignUp(name, username, password, ...(turnstileToken ? [turnstileToken] : []));
     finishAuth(attempt);
+    setIsOwner(false);
     setUsername(data.userName);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
     setSessionVersion(previous => previous + 1);
@@ -108,6 +113,13 @@ export const AuthProvider = ({ children }) => {
     setStatus("anonymous");
   };
 
-  return <AuthContext.Provider value={{ username, sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
+  const deleteAccount = async password => {
+    await userDeleteAccount(password);
+    finishAuth(++generation.current);
+    setUsername("");
+    setStatus("anonymous");
+  };
+
+  return <AuthContext.Provider value={{ username, isOwner: isOwner && status === "authenticated", sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout, deleteAccount }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

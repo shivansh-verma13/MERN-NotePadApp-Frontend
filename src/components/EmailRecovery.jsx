@@ -72,7 +72,7 @@ function RequestReset() {
     {!sent && <form aria-label="Request a reset link" onSubmit={handle} aria-busy={task.pending}>
       <div className="bright-field"><label htmlFor="email-reset-username">Username</label><input id="email-reset-username" name="username" autoComplete="username" maxLength={100} required disabled={task.pending} /></div>
       <div className="bright-field"><label htmlFor="email-reset-address">Verified recovery email</label><input id="email-reset-address" name="email" type="email" autoComplete="email" maxLength={254} required disabled={task.pending} /></div>
-      <details className="notes-recovery-extra"><summary>Use an account ID</summary><div className="bright-field"><label htmlFor="email-reset-account">Account ID (optional)</label><input id="email-reset-account" name="accountId" minLength={24} maxLength={24} pattern="[a-f0-9]{24}" disabled={task.pending} /></div></details>
+      <details className="notes-recovery-extra"><summary>Trouble signing in?</summary><div className="bright-field"><label htmlFor="email-reset-account">Account ID (optional)</label><input id="email-reset-account" name="accountId" minLength={24} maxLength={24} pattern="[a-f0-9]{24}" disabled={task.pending} /></div></details>
       <button className="bright-primary" type="submit" disabled={task.pending}>{task.pending ? "Requesting link…" : "Send reset link"}</button>
     </form>}
     <Notice message={task.message} />

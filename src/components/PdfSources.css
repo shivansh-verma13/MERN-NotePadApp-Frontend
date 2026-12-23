@@ -1,7 +1,6 @@
 .pdf-sources {
   margin: 0 var(--bright-writing-inset, var(--bright-panel-space));
   border-bottom: 1px solid var(--bright-line);
-  background: var(--bright-white);
 }
 .bright-screen .pdf-sources-trigger {
   display: flex;
@@ -57,12 +56,13 @@
 .pdf-summary-draft { margin-top: 1rem; }
 
 @media (min-width: 1120px) {
-  .bright-editor:has(> .pdf-sources[data-expanded="true"]) {
+  .bright-editor:has(.pdf-sources[data-expanded="true"]) :is(.bright-sheet, .bright-editor-tools) { max-width: 72rem; }
+  .bright-sheet:has(> .pdf-sources[data-expanded="true"]) {
     --pdf-pane-width: clamp(17rem, 23vw, 21rem);
     position: relative;
     padding-inline-end: var(--pdf-pane-width);
   }
-  .bright-editor > .pdf-sources[data-expanded="true"] > .pdf-sources-body {
+  .bright-sheet > .pdf-sources[data-expanded="true"] > .pdf-sources-body {
     position: absolute;
     inset-block: 0;
     inset-inline: auto 0;

@@ -114,11 +114,11 @@ export default function PdfSources({ draft, active, locked, onInsert, bodyRef, r
   return <div className="pdf-sources" data-expanded={expanded}>
     <button type="button" className="pdf-sources-trigger" id={triggerId} ref={triggerRef}
       aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpandedOverride(!expanded)}>
-      <span className="pdf-sources-caret" aria-hidden="true" />PDF sources
+      <span className="pdf-sources-caret" aria-hidden="true" />Add from a PDF
     </button>
     <section className="pdf-sources-body" id={panelId} aria-labelledby={triggerId} hidden={!expanded}>
       <div className="pdf-sources-panel-header">
-        <button type="button" className="bright-secondary" onClick={closePanel}>Close PDF sources</button>
+        <button type="button" className="bright-secondary" onClick={closePanel}>Close PDF panel</button>
       </div>
       <div className={dragging ? "pdf-drop pdf-drop--over" : "pdf-drop"}
         onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }}

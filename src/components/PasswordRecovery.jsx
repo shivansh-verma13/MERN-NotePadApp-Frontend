@@ -46,13 +46,15 @@ export function PasswordReset({ onBack }) {
   function reset(event) {
     event.preventDefault();
     if (password !== confirmation) return setValidation("Passwords don’t match.");
+    if (password.length < 12) return setValidation("Use at least 12 characters.");
     if (new TextEncoder().encode(password).length > 72) return setValidation("Use a shorter password.");
     setValidation("");
     void request.run(async () => {
       const result = await resetAccountPassword(code.trim(), password);
       setCode(""); setPassword(""); setConfirmation("");
       return result;
-    }, status => status === 400 ? "That recovery code is invalid or has already been used." : "Couldn’t reset your password. Try again.");
+    }, status => status === 400 ? "That recovery code is invalid or has already been used." :
+      status === 422 ? "Use at least 12 characters and no more than 72 UTF-8 bytes." : "Couldn’t reset your password. Try again.");
   }
   return <div className="notes-recovery">
     <h1>{request.newCode ? "Password reset" : "Reset password"}</h1>
@@ -62,9 +64,10 @@ export function PasswordReset({ onBack }) {
         <div className="bright-field"><label htmlFor="notes-reset-code">Recovery code</label>
           <input id="notes-reset-code" value={code} onChange={event => setCode(event.target.value)} required maxLength={80} autoCapitalize="none" autoComplete="off" spellCheck={false} disabled={request.pending} /></div>
         <div className="bright-field"><label htmlFor="notes-reset-password">New password</label>
-          <input id="notes-reset-password" value={password} onChange={event => setPassword(event.target.value)} type="password" autoComplete="new-password" minLength={6} maxLength={72} required disabled={request.pending} /></div>
+          <input id="notes-reset-password" value={password} onChange={event => setPassword(event.target.value)} type="password" autoComplete="new-password" minLength={12} maxLength={72} required disabled={request.pending} aria-describedby="notes-reset-password-help" />
+          <p id="notes-reset-password-help">Use at least 12 characters.</p></div>
         <div className="bright-field"><label htmlFor="notes-reset-confirm">Confirm new password</label>
-          <input id="notes-reset-confirm" value={confirmation} onChange={event => setConfirmation(event.target.value)} type="password" autoComplete="new-password" minLength={6} maxLength={72} required disabled={request.pending} /></div>
+          <input id="notes-reset-confirm" value={confirmation} onChange={event => setConfirmation(event.target.value)} type="password" autoComplete="new-password" minLength={12} maxLength={72} required disabled={request.pending} /></div>
         {(validation || request.error) && <p role="alert">{validation || request.error}</p>}
         <button className="bright-primary" type="submit" disabled={request.pending}>{request.pending ? "Resetting password…" : "Reset password"}</button>
       </form>
@@ -95,7 +98,7 @@ export function RecoverySettings({ disabled }) {
       onClose={() => { request.clear(); setPassword(""); }}>
       <h2 id="notes-recovery-heading">Password recovery</h2>
       {request.newCode ? <CodeReceipt code={request.newCode} /> : <>
-        <p>Generate a one-time code to recover your account if you forget your password. Generating a new code invalidates the previous one.</p>
+        <p>Get a backup code in case you forget your password. Generating a new code invalidates the previous one.</p>
         <form onSubmit={generate} aria-busy={request.pending}>
           <div className="bright-field"><label htmlFor="notes-recovery-password">Current password</label>
             <input id="notes-recovery-password" type="password" autoComplete="current-password" value={password}

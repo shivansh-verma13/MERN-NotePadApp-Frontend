@@ -7,7 +7,7 @@ import "./NotesFieldGuide.css";
 
 const chapters = [
   { title: "Create a note", body: "In All notes, choose New note and give your draft a title.", action: "New note", foot: "Station field notes" },
-  { title: "Open PDF sources", body: "In the editor, open PDF sources and choose a PDF from your device. The file stays on your device.", action: "PDF sources", foot: "Station survey.pdf" },
+  { title: "Open Add from a PDF", body: "In the editor, open Add from a PDF and choose a PDF from your device. The file stays on your device.", action: "Add from a PDF", foot: "Station survey.pdf" },
   { title: "Choose pages and add text", body: "Select the pages you want, then choose Add selected text. Notes adds the text with its page reference.", action: "Add selected text", foot: "Station survey.pdf · page 3" },
   { title: "Save the note", body: "Review the imported text in your draft, then choose Save note to keep it.", action: "Save note", foot: "The first train leaves at 06:42." },
 ];

@@ -259,7 +259,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
                   {quote.trim().slice(0, 100)}{quote.trim().length > 100 ? "…" : ""}
                 </option>)}
               </select>
-              <label htmlFor="folio-passage-text">Saved passage (select words to narrow the search)</label>
+              <label htmlFor="folio-passage-text">Text from your note. Highlight words to search for them</label>
               <textarea key={startingNote._id + ":" + paragraphIndex} id="folio-passage-text" readOnly rows={3}
                 value={passages[Number(paragraphIndex)]?.quote ?? ""}
                 onSelect={event => {
@@ -274,7 +274,7 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
         </button>
       </div>
       {refreshError && <p className="folio-error" role="alert">{refreshError}</p>}
-      <form className="folio-query" aria-label="Find passages" onSubmit={submit}>
+      <form className="folio-query" aria-label="Search" onSubmit={submit}>
         <div className="folio-query-field">
           <SearchIcon />
           <label className="folio-visually-hidden" htmlFor="folio-question">Words to find</label>
@@ -288,8 +288,8 @@ export default function ResearchFolio({ notes, traceNote, active, recheckSession
         }}>
           <LayersOutlinedIcon />{selectedIds.length ? selectedLabel : "Select notes"}<ExpandMoreIcon />
         </button>
-        <button type="submit" aria-label="Find passages" title="Find passages" className="folio-primary folio-submit"
-          disabled={!selectedIds.length || !(query.trim() || passages.length)}>Find passages</button>
+        <button type="submit" aria-label="Search" title="Search" className="folio-primary folio-submit"
+          disabled={!selectedIds.length || !(query.trim() || passages.length)}>Search</button>
       </form>
       <div className="folio-grid">
         <section className="folio-evidence" aria-labelledby="folio-evidence-heading">

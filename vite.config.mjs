@@ -3,8 +3,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig(({ mode }) => {
   // Expose only this existing public setting, never the process environment.
-  const publicSettings = loadEnv(mode, process.cwd(), ["REACT_APP_API_URL", "REACT_APP_RESEARCH_FOLIO"]);
-  const { REACT_APP_API_URL = "", REACT_APP_RESEARCH_FOLIO = "on" } = publicSettings;
+  const publicSettings = loadEnv(mode, process.cwd(), ["REACT_APP_API_URL", "REACT_APP_RESEARCH_FOLIO", "REACT_APP_TURNSTILE_SITE_KEY"]);
+  const { REACT_APP_API_URL = "", REACT_APP_RESEARCH_FOLIO = "on", REACT_APP_TURNSTILE_SITE_KEY = "" } = publicSettings;
   return {
     plugins: [react()],
     // No automatic VITE_* exposure; the exact public override below is sufficient.
@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => {
     define: {
       "process.env.REACT_APP_API_URL": JSON.stringify(REACT_APP_API_URL),
       "process.env.REACT_APP_RESEARCH_FOLIO": JSON.stringify(REACT_APP_RESEARCH_FOLIO),
+      "process.env.REACT_APP_TURNSTILE_SITE_KEY": JSON.stringify(REACT_APP_TURNSTILE_SITE_KEY),
       "process.env.PUBLIC_URL": JSON.stringify(""),
     },
     build: { outDir: "build" },

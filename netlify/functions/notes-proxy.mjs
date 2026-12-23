@@ -4,7 +4,16 @@ import { isIP } from "node:net";
 const API = "https://notepadapp.onrender.com";
 const MAX_BODY = 128 * 1024;
 const MAX_NOTE_WRITE_BODY = 256 * 1024;
-const jsonError = (message, status) => Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } });
+const MAX_PHOTO_BODY = 600 * 1024;
+// Margin replies take longer than note calls, and may follow a server wake-up.
+const TIMEOUT = 20000;
+const MARGIN_TIMEOUT = 50000;
+// public/_headers covers files only, so replies from this function carry their own.
+const REPLY_HEADERS = {
+  "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+};
+const jsonError = (message, status) => Response.json({ message }, { status, headers: REPLY_HEADERS });
 
 export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) {
   return async (request, context) => {
@@ -17,7 +26,12 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
     }
     const noteWrite = (request.method === "POST" && incoming.pathname === "/notepad/notes/newNote") ||
       (request.method === "PATCH" && incoming.pathname === "/notepad/notes/updateNote");
-    const maxBody = noteWrite ? MAX_NOTE_WRITE_BODY : MAX_BODY;
+    const photo = request.method === "POST" && incoming.pathname === "/notepad/ai/photo";
+    if (photo && request.headers.get("Content-Type")?.trim().toLowerCase() !== "image/jpeg") {
+      return jsonError("Send a JPEG photo.", 415);
+    }
+    let maxBody = noteWrite ? MAX_NOTE_WRITE_BODY : MAX_BODY;
+    if (photo) maxBody = MAX_PHOTO_BODY;
     let body;
     if (request.body) {
       try {
@@ -55,12 +69,12 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
       .update(JSON.stringify([time, context.ip, request.method, path])).digest("hex"));
     try {
       const upstream = await fetchImpl(API + path, { method: request.method, headers, body,
-        redirect: "manual", signal: AbortSignal.timeout(20000) });
+        redirect: "manual", signal: AbortSignal.timeout(incoming.pathname.startsWith("/notepad/ai/") ? MARGIN_TIMEOUT : TIMEOUT) });
       // Never forward proxy credentials to a redirect destination.
       if (upstream.status >= 300 && upstream.status < 400) return jsonError("Unexpected API redirect", 502);
       const responseHeaders = new Headers(upstream.headers);
       for (const name of ["Content-Length", "Content-Encoding", "Transfer-Encoding", "Connection"]) responseHeaders.delete(name);
-      responseHeaders.set("Cache-Control", "no-store");
+      for (const [name, value] of Object.entries(REPLY_HEADERS)) responseHeaders.set(name, value);
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch {
       return jsonError("API temporarily unavailable. Please retry.", 502);

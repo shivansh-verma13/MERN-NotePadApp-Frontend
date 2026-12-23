@@ -27,6 +27,28 @@ try {
   assert.deepEqual(redirects, [
     ["/*", "/index.html", "200"],
   ], "only SPA fallback is declared; API belongs to the authenticated function route");
+  // Checks the declared Netlify headers, not what a live response carries.
+  const headerRules = {};
+  let rulePath;
+  for (const line of (await readFile("public/_headers", "utf8")).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (!/^\s/.test(line)) headerRules[rulePath = line.trim()] = {};
+    else {
+      const colon = line.indexOf(":");
+      headerRules[rulePath][line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
+    }
+  }
+  const { "Content-Security-Policy": policy, ...pageHeaders } = headerRules["/*"];
+  assert.deepEqual(pageHeaders, {
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "microphone=(self), camera=()",
+  }, "page headers: CSP is enforced and no opener policy (VideoMeet export needs window.opener)");
+  for (const directive of ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com", "connect-src 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+    assert.ok(policy.split("; ").includes(directive), `CSP declares ${directive}`);
+  }
   const { config: proxyRoute } = await import("../netlify/functions/notes-proxy.mjs");
   assert.equal(proxyRoute.path, "/notepad/*");
 
@@ -61,7 +83,7 @@ try {
   assert.equal(entry.status, 200);
   assert.match(entry.headers.get("content-type"), /javascript/);
   assert.ok(!(await entry.text()).includes("<React.StrictMode>"), "JSX was transformed");
-  for (const route of ["/", "/auth", "/notes"]) {
+  for (const route of ["/", "/auth", "/notes", "/privacy"]) {
     const response = await fetch(`${devURL}${route}`, { headers: { Accept: "text/html" } });
     assert.equal(response.status, 200);
     const devHTML = await response.text();
@@ -85,7 +107,7 @@ try {
   assert.ok(scripts.length > 0);
   built = await preview({ preview: { port: 0, strictPort: false }, logLevel: "error" });
   const builtURL = `http://127.0.0.1:${built.httpServer.address().port}`;
-  for (const route of ["/", "/auth", "/notes"]) {
+  for (const route of ["/", "/auth", "/notes", "/privacy"]) {
     const response = await fetch(`${builtURL}${route}`, { headers: { Accept: "text/html" } });
     assert.equal(response.status, 200);
     assert.equal(await response.text(), html, "preview deep routes serve the built SPA");

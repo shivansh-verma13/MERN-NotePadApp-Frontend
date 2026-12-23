@@ -31,7 +31,7 @@ function PopupSignIn({onSignedIn}) {
       setError("Couldn’t sign in to Notes. Check your details and try again.");
     } finally {submitting.current=false;setPending(false);}
   }
-  if (auth?.status==="loading") return <p role="status">Checking your Notes session…</p>;
+  if (auth?.status==="loading") return <p role="status">Signing you in…</p>;
   if (auth?.isLoggedIn) return <button type="button" onClick={onSignedIn}>Retry checking this recap</button>;
   return <form aria-label="Sign in to Notes" aria-busy={pending} onSubmit={signIn}>
     <p>Your Notes sign-in stays in this window.</p>
@@ -39,7 +39,7 @@ function PopupSignIn({onSignedIn}) {
     <input id="meeting-export-username" name="username" autoComplete="username" required maxLength={100} disabled={pending}/>
     <label htmlFor="meeting-export-password">Notes password</label>
     <input id="meeting-export-password" name="password" type="password" autoComplete="current-password" required maxLength={72} disabled={pending}/>
-    <details><summary>Use a Notes account ID</summary>
+    <details><summary>Trouble signing in?</summary>
       <label htmlFor="meeting-export-account">Account ID (optional)</label>
       <input id="meeting-export-account" name="accountId" maxLength={24} pattern="[a-f0-9]{24}" disabled={pending}/>
     </details>

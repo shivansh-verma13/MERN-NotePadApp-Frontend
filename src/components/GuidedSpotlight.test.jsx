@@ -31,8 +31,8 @@ test("the invitation doesn't hijack focus and sample actions never change a real
   expect(tour.getByText(/no changes to your notes/)).toBeVisible();
 
   for (const [action, nextTitle] of [
-    ["New note", "Open PDF sources"],
-    ["PDF sources", "Bring in the pages you need"],
+    ["New note", "Open Add from a PDF"],
+    ["Add from a PDF", "Bring in the pages you need"],
     ["Add selected text", "Save the draft"],
   ]) {
     fireEvent.click(tour.getByRole("button", { name: "Practice: " + action }));

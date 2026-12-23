@@ -82,7 +82,7 @@ test('create helper transmits the retry key through the real Axios HTTP adapter'
   try {
     const createKey='1800000000000.11111111-1111-4111-8111-111111111111';
     await createNote('Synthetic','Fixture',createKey);
-    expect(JSON.parse(received.body)).toEqual({title:'Synthetic',content:'Fixture',createKey});
+    expect(JSON.parse(received.body)).toEqual({title:'Synthetic',content:'Fixture',createKey,reply:'note'});
   } finally {api.defaults.baseURL=previousURL;api.defaults.proxy=previousProxy;}
 });
 
@@ -94,10 +94,10 @@ test('edit and delete helpers serialize conditional revisions through real Axios
   try {
     await updateUserNote('Synthetic edit','synthetic-note',5);
     expect(received.method).toBe('PATCH');
-    expect(JSON.parse(received.body)).toEqual({content:'Synthetic edit',noteID:'synthetic-note',expectedRevision:5});
+    expect(JSON.parse(received.body)).toEqual({content:'Synthetic edit',noteID:'synthetic-note',expectedRevision:5,reply:'note'});
     await deleteUserNote('synthetic-note',6);
     expect(received.method).toBe('DELETE');
-    expect(JSON.parse(received.body)).toEqual({expectedRevision:6});
+    expect(JSON.parse(received.body)).toEqual({expectedRevision:6,reply:'note'});
     expect(received.headers['x-notes-request']).toBe('1');
   } finally {api.defaults.baseURL=previousURL;api.defaults.proxy=previousProxy;}
 });

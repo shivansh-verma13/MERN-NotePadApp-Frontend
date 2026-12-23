@@ -17,10 +17,10 @@ test("all four sample chapters, Previous, Replay and Done work without account d
   expect(launch).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByRole("heading", { name: "Create a note" })).toHaveFocus();
   fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
-  expect(screen.getByRole("heading", { name: "Open PDF sources" })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Open Add from a PDF" })).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Previous" }));
   expect(screen.getByText("Chapter 1 of 4")).toBeVisible();
-  for (const title of ["Open PDF sources", "Choose pages and add text", "Save the note"]) {
+  for (const title of ["Open Add from a PDF", "Choose pages and add text", "Save the note"]) {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByRole("heading", { name: title })).toHaveFocus();
   }
@@ -61,7 +61,7 @@ test.each(["/auth", "/auth?mode=login"])("opens the auth-header guide in a dialo
   expect(dialog).toHaveAttribute("aria-modal", "true");
   await waitFor(() => expect(within(dialog).getByRole("heading", { name: "Create a note" })).toHaveFocus());
   fireEvent.keyDown(document.activeElement, { key: "ArrowRight" });
-  expect(within(dialog).getByRole("heading", { name: "Open PDF sources" })).toHaveFocus();
+  expect(within(dialog).getByRole("heading", { name: "Open Add from a PDF" })).toHaveFocus();
   fireEvent.keyDown(document.activeElement, { key: "Escape" });
 
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
