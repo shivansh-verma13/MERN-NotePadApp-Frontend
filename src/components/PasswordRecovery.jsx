@@ -1,6 +1,7 @@
 import { EmailResetOption } from "./EmailRecovery";
 import { useRef, useState } from "react";
 import { createRecoveryCode, resetAccountPassword } from "../helpers/api-communicators";
+import { BUSY_MESSAGE, isBusy } from "../helpers/busy";
 import "./PasswordRecovery.css";
 
 function CodeReceipt({ code }) {
@@ -27,7 +28,7 @@ function useRecoveryRequest() {
       setNewCode(code);
     } catch (failure) {
       const status = failure.response?.status;
-      setError(status === 429 ? "Too many attempts. Wait and try again." : status ? errorText(status) : "Couldn’t connect. Try again.");
+      setError(isBusy(failure) ? BUSY_MESSAGE : status === 429 ? "Too many attempts. Wait and try again." : status ? errorText(status) : "Couldn’t connect. Try again.");
     } finally {
       pendingRef.current = false;
       setPending(false);

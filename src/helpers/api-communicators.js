@@ -1,4 +1,5 @@
 import { api } from "./api-client";
+import { whenFree } from "./busy";
 
 export const userLogin = async (username, password, accountId, turnstileToken) => {
   const res = await api.post("/user/login", { username, password, ...(accountId ? { accountId } : {}), ...(turnstileToken ? { turnstileToken } : {}) });
@@ -28,7 +29,7 @@ export const userLogout = async () => {
 };
 
 export const userDeleteAccount = async password => {
-  await api.post("/user/delete-account", { password, confirmDelete: true });
+  await whenFree(() => api.post("/user/delete-account", { password, confirmDelete: true }));
 };
 
 export const checkAuth = async () => {
@@ -88,16 +89,16 @@ export const previewResearch = async (selection, signal) =>
 export const confirmResearch = async (previewId, signal) =>
   (await api.post("/research/confirm", { previewId, explicitConsent: true }, { signal })).data;
 
-export const createRecoveryCode = async password => (await api.post("/user/recovery-code", { password })).data;
-export const resetAccountPassword = async (code, newPassword) => (await api.post("/user/password-reset", { code, newPassword })).data;
+export const createRecoveryCode = async password => (await whenFree(() => api.post("/user/recovery-code", { password }))).data;
+export const resetAccountPassword = async (code, newPassword) => (await whenFree(() => api.post("/user/password-reset", { code, newPassword }))).data;
 
 const recoveryEmailBase = "/user/email-recovery";
 export const getEmailRecoveryCapability = async signal => (await api.get(recoveryEmailBase + "/capability", { signal })).data;
 export const getEmailRecoverySettings = async signal => (await api.get(recoveryEmailBase + "/settings", { signal })).data;
-export const enrollRecoveryEmail = async (email, password) => (await api.post(recoveryEmailBase + "/enroll", { email, password })).data;
+export const enrollRecoveryEmail = async (email, password) => (await whenFree(() => api.post(recoveryEmailBase + "/enroll", { email, password }))).data;
 export const requestEmailReset = async (username, email, accountId) => (await api.post(recoveryEmailBase + "/request-reset", { username, email, accountId })).data;
 export const verifyRecoveryEmail = async token => (await api.post(recoveryEmailBase + "/verify", { token })).data;
-export const confirmEmailReset = async (token, newPassword) => (await api.post(recoveryEmailBase + "/confirm-reset", { token, newPassword })).data;
+export const confirmEmailReset = async (token, newPassword) => (await whenFree(() => api.post(recoveryEmailBase + "/confirm-reset", { token, newPassword }))).data;
 
 // Margin replies can follow a server wake-up, so these wait longer than other calls.
 const MARGIN_TIMEOUT = 55000;

@@ -38,7 +38,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   const [entries, setEntries] = useState([]);
   const [question, setQuestion] = useState("");
   const [talking, setTalking] = useState(false);
-  const [usedUpAt, setUsedUpAt] = useState(null);
+  const [limit, setLimit] = useState(null);
   const request = useMarginRequest();
   const hosted = Boolean(margin.voice?.available && margin.voice.on);
   const voice = useVoice(hosted);
@@ -51,7 +51,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   const last = useRef("");
   const ask = margin.features.ask;
   const left = Math.max(0, ask.limit - ask.used);
-  const usedUp = usedUpAt !== null || left === 0;
+  const usedUp = limit !== null || left === 0;
   const { run, cancel } = request;
   const { stop } = voice;
 
@@ -92,7 +92,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
     if (!reply) {
       const failure = result.failure ?? { kind: "unusable", message: "Margin couldn’t read the reply. Please try again." };
       margin.fail(failure);
-      if (failure.kind === "used-up") setUsedUpAt(failure.resetsAt ?? margin.resetsAt);
+      if (failure.kind === "used-up") setLimit({ reason: failure.reason, resetsAt: failure.resetsAt ?? margin.resetsAt });
       const entry = { id, question: asked, status: "error", error: failure.message };
       put(entry);
       return entry;
@@ -126,7 +126,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   </div>;
 
   if (talking && active) return <AskOutLoud send={send} cancel={cancel} voice={voice} readAloud={readAloud}
-    offer={offer} hosted={hosted} notes={notes} usedUp={usedUp} resetsAt={usedUpAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
+    offer={offer} hosted={hosted} notes={notes} usedUp={usedUp} usedUpReason={limit?.reason} resetsAt={limit?.resetsAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
 
   return <div className="margin-page margin-page--chat">
     <header>
@@ -150,7 +150,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
       </article>)}
     </div>
     {offer && <VoiceOffer {...offer} />}
-    {usedUp ? <UsedUp resetsAt={usedUpAt ?? margin.resetsAt} onSearch={onSearch} />
+    {usedUp ? <UsedUp reason={limit?.reason} resetsAt={limit?.resetsAt ?? margin.resetsAt} onSearch={onSearch} />
       : <form className="margin-composer" onSubmit={submit}>
         <label className="bright-visually-hidden" htmlFor="margin-question">Ask Margin about your notes</label>
         <input id="margin-question" ref={input} value={question} maxLength={500} autoComplete="off" placeholder="Ask Margin about your notes"
