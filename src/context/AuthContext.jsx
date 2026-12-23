@@ -16,6 +16,7 @@ export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState("");
   const [emailRecoveryEnabled, setEmailRecoveryEnabled] = useState(false);
   const [status, setStatus] = useState("loading");
+  const [isOwner, setIsOwner] = useState(false);
   const generation = useRef(0);
   const epoch = useRef(null);
   const [sessionVersion, setSessionVersion] = useState(0);
@@ -29,6 +30,7 @@ export const AuthProvider = ({ children }) => {
       if (attempt !== generation.current) return;
       setUsername(data.name);
       setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
+      setIsOwner(data.inbox === true);
       setSessionVersion(previous => previous + 1);
       setStatus("authenticated");
     } catch (error) {
@@ -87,6 +89,7 @@ export const AuthProvider = ({ children }) => {
     finishAuth(attempt);
     setUsername(data.name);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
+    setIsOwner(data.inbox === true);
     setSessionVersion(previous => previous + 1);
     setStatus("authenticated");
   };
@@ -95,6 +98,7 @@ export const AuthProvider = ({ children }) => {
     const attempt = ++generation.current;
     const data = await userSignUp(name, username, password, ...(turnstileToken ? [turnstileToken] : []));
     finishAuth(attempt);
+    setIsOwner(false);
     setUsername(data.userName);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
     setSessionVersion(previous => previous + 1);
@@ -116,6 +120,6 @@ export const AuthProvider = ({ children }) => {
     setStatus("anonymous");
   };
 
-  return <AuthContext.Provider value={{ username, sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout, deleteAccount }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ username, isOwner: isOwner && status === "authenticated", sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout, deleteAccount }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

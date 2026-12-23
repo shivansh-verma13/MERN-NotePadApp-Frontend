@@ -83,10 +83,10 @@ test("without a site key nothing is rendered", () => {
   expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
 });
 
-test("the privacy page names no provider and marks the missing contact", () => {
+test("the privacy page names no provider and points to the contact page", () => {
   useAuth.mockReturnValue({ isLoggedIn: false });
   const { container } = render(<MemoryRouter><Privacy /></MemoryRouter>);
   expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toHaveFocus();
-  expect(container).toHaveTextContent("[contact address]");
+  expect(container).toContainHTML("href=\"/contact\"");
   expect(container.textContent).not.toMatch(/cloudflare|turnstile|mongo|netlify|render|\bAI\b/i);
 });

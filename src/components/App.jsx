@@ -528,6 +528,8 @@ function NotesWorkspace({ auth }) {
               setView("margin");
             }}>Margin and privacy</button>}
             <button type="button" disabled={busy} onClick={() => navigate("/privacy")}>Privacy</button>
+            <button type="button" disabled={busy} onClick={() => navigate("/contact")}>Contact us</button>
+            {auth.isOwner && <button type="button" disabled={busy} onClick={() => navigate("/inbox")}>Messages</button>}
             <button type="button" disabled={busy} onClick={event => {
               const menu = event.currentTarget.closest("details");
               if (menu) {

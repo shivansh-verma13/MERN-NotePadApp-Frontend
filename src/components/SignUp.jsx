@@ -139,7 +139,7 @@ export default function SignUp() {
           </p>
           {!registering && <button className="bright-forgot" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
           </>}
-          <p className="bright-auth-privacy"><Link to="/privacy">Privacy</Link></p>
+          <p className="bright-auth-privacy"><Link to="/privacy">Privacy</Link><Link to="/contact">Contact us</Link></p>
         </div>
       </main>
     </div>

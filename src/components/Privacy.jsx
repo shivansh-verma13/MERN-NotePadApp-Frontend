@@ -1,22 +1,9 @@
-import { useEffect, useRef } from "react";
-import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import "./BrightNotebook.css";
+import PlainPage from "./PlainPage";
 
 // Every sentence here describes what the code does today. Change it when the code changes.
 export default function Privacy() {
-  const signedIn = useAuth()?.isLoggedIn;
-  const heading = useRef(null);
-  useEffect(() => { heading.current?.focus(); }, []);
-
-  return <div className="bright-screen bright-auth bright-privacy">
-    <header className="bright-auth-header">
-      <Link to="/" className="bright-brand"><AssignmentOutlinedIcon aria-hidden="true" />Note.</Link>
-      <Link className="bright-privacy-back" to={signedIn ? "/notes" : "/auth"}>{signedIn ? "Back to your notes" : "Back to sign in"}</Link>
-    </header>
-    <main className="bright-privacy-sheet">
-      <h1 tabIndex={-1} ref={heading}>Privacy</h1>
+  return <PlainPage title="Privacy">
       <p>What Notes keeps, what it sends, and how to stop it.</p>
 
       <h2>What is stored</h2>
@@ -27,6 +14,7 @@ export default function Privacy() {
         <li>Your Margin choices and when you made them, and a daily count of how much you used it.</li>
         <li>Short-lived records that stop repeated guessing, double saves and reuse of a signed-out session.</li>
         <li>In this browser: a cookie that keeps you signed in for up to seven days, and a few settings, such as whether you have seen the tutorial.</li>
+        <li>If you send a message from the Contact us page: the message and any reply details you add. They are read by the person who runs Notes and deleted after 90 days, or sooner.</li>
       </ul>
       <p>The app and its database run on services provided by other companies.</p>
 
@@ -50,7 +38,6 @@ export default function Privacy() {
       <p>When Margin is available to you, open the account menu and choose <strong>Margin and privacy</strong>. Switch off any feature, or choose <strong>Turn everything off</strong>.</p>
 
       <h2>Deleting notes and your account</h2>
-      <p>You can delete any note from its menu. To delete your account and every note in it, open the account menu, choose <strong>Delete account</strong> and enter your password. This can’t be undone. For questions about your data, write to <strong>[contact address]</strong>.</p>
-    </main>
-  </div>;
+      <p>You can delete any note from its menu. To delete your account and every note in it, open the account menu, choose <strong>Delete account</strong> and enter your password. This can’t be undone. For questions about your data, use <Link to="/contact">Contact us</Link>.</p>
+  </PlainPage>;
 }

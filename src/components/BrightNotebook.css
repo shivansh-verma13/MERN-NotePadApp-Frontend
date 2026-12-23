@@ -391,8 +391,8 @@
 
 .bright-check { min-height: 65px; min-width: 0; }
 .bright-check p { margin: .4rem 0 0; color: var(--bright-danger); }
-.bright-auth-privacy { margin: .85rem 0 0; }
-.bright-screen .bright-auth-privacy a, .bright-screen .bright-privacy-back { display: inline-flex; align-items: center; min-height: 44px; color: #634800; text-underline-offset: 3px; }
+.bright-auth-privacy { display: flex; justify-content: center; gap: 1.5rem; margin: .85rem 0 0; }
+.bright-screen .bright-auth-privacy a, .bright-screen .bright-privacy-back, .bright-screen .bright-privacy-sheet a { display: inline-flex; align-items: center; min-height: 44px; color: #634800; text-underline-offset: 3px; }
 .bright-privacy { background: var(--bright-desk); }
 .bright-privacy .bright-auth-header { justify-content: space-between; gap: 1rem; background: var(--bright-paper); }
 .bright-privacy-sheet { width: min(calc(100% - 2rem), 42rem); margin: 1.5rem auto 2.5rem; padding: clamp(1.2rem, 4vw, 2.6rem); border-radius: 8px; background: var(--bright-sheet); box-shadow: 0 2px 14px #112e2518; overflow-wrap: anywhere; }
@@ -531,3 +531,14 @@
   .bright-sidebar nav :focus-visible { outline-color: var(--bright-focus); }
   .bright-screen .bright-new { grid-row: 2; }
 }
+
+.bright-contact { display: grid; gap: 1rem; justify-items: start; }
+.bright-contact label { display: grid; gap: .35rem; width: 100%; font-weight: 650; }
+.bright-contact label span { font-weight: 400; color: var(--bright-muted); font-size: .9rem; }
+.bright-contact :is(input, textarea) { box-sizing: border-box; width: 100%; min-height: 44px; padding: .6rem .7rem; border: 1px solid var(--bright-muted); border-radius: 8px; background: var(--bright-white); font: inherit; font-weight: 400; }
+.bright-contact textarea { resize: vertical; }
+.bright-privacy-sheet .bright-contact-error { color: var(--bright-danger); }
+.bright-privacy-sheet ul.bright-inbox { padding: 0; list-style: none; }
+.bright-privacy-sheet .bright-inbox li { padding: .9rem 0; margin: 0; border-bottom: 1px solid var(--bright-line); }
+.bright-inbox-text { margin: 0 0 .4rem; white-space: pre-wrap; }
+.bright-inbox-meta { margin: 0 0 .5rem; color: var(--bright-muted); font-size: .9rem; }
