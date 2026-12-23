@@ -151,6 +151,10 @@
 .bright-profile-options button { width: 100%; min-height: 44px; border: 0; border-radius: 6px; background: transparent; text-align: left; padding: .5rem .7rem; }
 .bright-profile-options button:hover { background: var(--bright-paper); }
 .bright-profile-options p { margin: .4rem; color: var(--bright-danger); }
+.bright-profile-options .bright-delete-account { color: var(--bright-danger); }
+.bright-delete-password { display: grid; gap: .35rem; font-weight: 650; }
+.bright-delete-password input { min-height: 44px; padding: .5rem .7rem; border: 1px solid var(--bright-muted); border-radius: 8px; font: inherit; }
+.bright-confirmation .bright-delete-error { color: var(--bright-danger); }
 
 .bright-notes {
   display: grid;

@@ -1,5 +1,6 @@
 import { RecoveryEmailSetup } from "./EmailRecovery";
 import { RecoverySettings } from "./PasswordRecovery.jsx";
+import DeleteAccount from "./DeleteAccount";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import CloseIcon from "@mui/icons-material/Close";
@@ -546,6 +547,7 @@ function NotesWorkspace({ auth }) {
               else switchDraft(logout);
             }}>{logoutStatus === "pending" ? <><LoadingIndicator />Logging out…</> : "Log out"}</button>
             {logoutStatus === "error" && <p role="alert">Couldn’t log out. Try again.</p>}
+            <DeleteAccount disabled={busy} />
           </div>
         </details>
       </aside>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { checkAuth, userLogin, userLogout, userSignUp } from "../helpers/api-communicators";
+import { checkAuth, userLogin, userDeleteAccount, userLogout, userSignUp } from "../helpers/api-communicators";
 
 const AuthContext = createContext(null);
 const SESSION_EPOCH_KEY = "notes.session-epoch";
@@ -109,6 +109,13 @@ export const AuthProvider = ({ children }) => {
     setStatus("anonymous");
   };
 
-  return <AuthContext.Provider value={{ username, sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout }}>{children}</AuthContext.Provider>;
+  const deleteAccount = async password => {
+    await userDeleteAccount(password);
+    finishAuth(++generation.current);
+    setUsername("");
+    setStatus("anonymous");
+  };
+
+  return <AuthContext.Provider value={{ username, sessionVersion, status, emailRecoveryEnabled, isLoggedIn: status === "authenticated", refreshAuth, login, register, logout, deleteAccount }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

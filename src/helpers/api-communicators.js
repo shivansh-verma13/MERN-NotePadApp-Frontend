@@ -27,6 +27,10 @@ export const userLogout = async () => {
   return data;
 };
 
+export const userDeleteAccount = async password => {
+  await api.post("/user/delete-account", { password, confirmDelete: true });
+};
+
 export const checkAuth = async () => {
   const res = await api.get("/user/auth");
   if (res.status !== 200) {

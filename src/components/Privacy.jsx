@@ -50,7 +50,7 @@ export default function Privacy() {
       <p>When Margin is available to you, open the account menu and choose <strong>Margin and privacy</strong>. Switch off any feature, or choose <strong>Turn everything off</strong>.</p>
 
       <h2>Deleting notes and your account</h2>
-      <p>You can delete any note from its menu. There is no button to delete your account yet. To have your account and notes deleted, or to ask a question about your data, write to <strong>[contact address]</strong>.</p>
+      <p>You can delete any note from its menu. To delete your account and every note in it, open the account menu, choose <strong>Delete account</strong> and enter your password. This can’t be undone. For questions about your data, write to <strong>[contact address]</strong>.</p>
     </main>
   </div>;
 }
