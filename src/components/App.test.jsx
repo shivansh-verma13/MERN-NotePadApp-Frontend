@@ -436,7 +436,7 @@ test("conflict comparison preserves the library, keeps the draft, and requires a
     notes: [{ ...latest, content: "Combined by owner", revision: 6 }],
   });
   await startConflict();
-  click("Compare latest saved note");
+  click("See the newer version");
   const savedContent = await screen.findByLabelText("Latest saved content");
   expect(savedContent).toHaveValue("Remote content");
   expect(savedContent).toHaveAttribute("readonly");
@@ -463,7 +463,7 @@ test("a second conflict locks the current draft and requires a fresh comparison"
     .mockResolvedValueOnce({ userNotes: [{ ...original, content: "Even newer edit", revision: 6 }] });
   updateUserNote.mockRejectedValue(conflict);
   await startConflict();
-  click("Compare latest saved note");
+  click("See the newer version");
   await screen.findByLabelText("Latest saved content");
   click("Continue editing my draft");
   type(body(), "Manually combined changes");
@@ -471,7 +471,7 @@ test("a second conflict locks the current draft and requires a fresh comparison"
   await waitFor(() => expect(button("Save note")).toBeDisabled());
   expect(readNoteDocument(body().editor.state.doc).content).toBe("Manually combined changes");
   expect(screen.queryByLabelText("Latest saved content")).not.toBeInTheDocument();
-  click("Compare latest saved note");
+  click("See the newer version");
   expect(await screen.findByLabelText("Latest saved content")).toHaveValue("Even newer edit");
   expect(updateUserNote).toHaveBeenLastCalledWith("Manually combined changes", "synthetic-a", 5);
   expect(button("Save note")).toBeDisabled();
@@ -487,7 +487,7 @@ test.each([
   getAllUserNotes.mockResolvedValueOnce(response);
   updateUserNote.mockRejectedValueOnce(conflict);
   await startConflict();
-  click("Compare latest saved note");
+  click("See the newer version");
   await screen.findByText(message);
   expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   expect(button("Save note")).toBeDisabled();
@@ -500,10 +500,10 @@ test("a failed comparison can be retried explicitly while the draft stays locked
   getAllUserNotes.mockRejectedValueOnce(new Error("Synthetic outage")).mockResolvedValueOnce({ userNotes: [] });
   updateUserNote.mockRejectedValueOnce(conflict);
   await startConflict();
-  click("Compare latest saved note");
+  click("See the newer version");
   await screen.findByText(/latest note could not be loaded/);
   expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
-  click("Compare latest saved note");
+  click("See the newer version");
   await screen.findByText(/no longer available/);
   expect(readNoteDocument(body().editor.state.doc).content).toBe("Retained owner draft");
   expect(button("Save note")).toBeDisabled();
@@ -515,7 +515,7 @@ test.each(["switching notes", "unmounting", "changing owners"])("comparison bloc
   getAllUserNotes.mockReturnValueOnce(comparison.promise).mockResolvedValueOnce({ userNotes: [] });
   updateUserNote.mockRejectedValueOnce(conflict);
   await startConflict();
-  click("Compare latest saved note");
+  click("See the newer version");
   expect(button("Loading latest note…")).toBeDisabled();
   click("Loading latest note…");
   expect(getAllUserNotes).toHaveBeenCalledTimes(2);
@@ -597,10 +597,10 @@ const folioFixtures = [
 ];
 
 async function traceInterview() {
-  fireEvent.click(await screen.findByRole("button", { name: "Find related passages from Launch outline" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Find similar notes to Launch outline" }));
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Interview record" }));
-  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   return screen.getByRole("region", { name: "Sources" });
 }
 
@@ -688,7 +688,7 @@ test("replacing a search cancels an in-flight source open and ignores its late r
   fireEvent.click(within(sources).getByRole("button", { name: "Open original" }));
   const signal = getAllUserNotes.mock.calls[1][0];
   fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: "satellites" } });
-  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   expect(signal.aborted).toBe(true);
   await act(async () => refresh.resolve({ userNotes: folioFixtures }));
   expect(within(sources).getByText(/No passages shared/)).toBeVisible();
@@ -712,7 +712,7 @@ test("the submitted question titles the folio and an evidence citation focuses i
   authenticated();
   getAllUserNotes.mockResolvedValue({ userNotes: folioFixtures });
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Find related passages from Launch outline" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Find similar notes to Launch outline" }));
   expect(screen.getByRole("heading", { name: "Find in notes", level: 1 })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Select notes" }));
   expect(screen.getByText("0 selected notes", { selector: "summary" })).toHaveFocus();
@@ -720,7 +720,7 @@ test("the submitted question titles the folio and an evidence citation focuses i
   fireEvent.click(screen.getByRole("checkbox", { name: "Staffing" }));
   const questionInput = screen.getByLabelText("Words to find");
   fireEvent.change(questionInput, { target: { value: "Did we commit to launching the pilot?" } });
-  fireEvent.submit(screen.getByRole("form", { name: "Find passages" }));
+  fireEvent.submit(screen.getByRole("form", { name: "Search" }));
   const title = screen.getByRole("heading", { name: questionInput.value, level: 1 });
   expect(title).toHaveFocus();
   fireEvent.change(questionInput, { target: { value: "Where is staffing listed?" } });
@@ -807,19 +807,19 @@ test("formatting saves with exact text offsets and survives reopening a note", a
 test("the PDF sources trigger opens a separate panel and closes without submitting the note", async () => {
   await showNotes();
   click("Travel plans");
-  const trigger = button("PDF sources");
+  const trigger = button("Add from a PDF");
   const panel = document.getElementById(trigger.getAttribute("aria-controls"));
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(panel).toHaveAttribute("hidden");
 
   fireEvent.click(trigger.querySelector(".pdf-sources-caret"));
   expect(trigger).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("region", { name: "PDF sources" })).toBe(panel);
+  expect(screen.getByRole("region", { name: "Add from a PDF" })).toBe(panel);
   expect(screen.getByLabelText("Choose PDF")).toBeVisible();
   expect(panel).not.toContainElement(trigger);
-  expect(button("PDF sources")).toBe(trigger);
+  expect(button("Add from a PDF")).toBe(trigger);
 
-  const close = button("Close PDF sources");
+  const close = button("Close PDF panel");
   close.focus();
   fireEvent.click(close);
   expect(trigger).toHaveFocus();

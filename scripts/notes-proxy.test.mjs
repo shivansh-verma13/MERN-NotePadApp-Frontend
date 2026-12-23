@@ -99,3 +99,35 @@ test("recovery actions preserve provenance and responses are never cacheable", a
     assert.equal(response.headers.get("Cache-Control"), "no-store");
   }
 });
+
+test("only the photo route forwards a large body, and only as JPEG", async () => {
+  const secret = randomBytes(32).toString("hex");
+  const sent = [];
+  const proxy = createProxy({ secret, fetchImpl: async (url, options) => {
+    sent.push({ url, size: options.body.length, type: options.headers.get("Content-Type"), bytes: options.body });
+    return new Response(null, { status: 204 });
+  } });
+  const post = (path, type, size) => proxy(new Request("https://notes.example.test/notepad/" + path, {
+    method: "POST", body: new Uint8Array(size).fill(0xff), headers: { "Content-Type": type },
+  }), { ip: "192.0.2.1" });
+  assert.equal((await post("ai/photo", "image/jpeg", 600 * 1024)).status, 204);
+  assert.equal(sent[0].size, 600 * 1024);
+  assert.equal(sent[0].type, "image/jpeg");
+  assert.equal(sent[0].bytes[0], 0xff);
+  assert.equal((await post("ai/photo", "image/jpeg", 600 * 1024 + 1)).status, 413);
+  assert.equal((await post("ai/photo", "image/png", 10)).status, 415);
+  assert.equal((await post("ai/photo", "application/json", 10)).status, 415);
+  for (const path of ["ai/ask", "ai/tidy", "ai/photo/extra", "research/preview"]) {
+    assert.equal((await post(path, "image/jpeg", 200 * 1024)).status, 413, path);
+  }
+  assert.equal(sent.length, 1);
+});
+
+test("Margin routes wait 50 seconds for the API and other routes 20", async t => {
+  const timeout = t.mock.method(AbortSignal, "timeout");
+  const proxy = createProxy({ secret: randomBytes(32).toString("hex"), fetchImpl: async () => new Response("{}") });
+  const get = path => proxy(new Request("https://notes.example.test/notepad/" + path), { ip: "192.0.2.1" });
+  await get("ai/settings");
+  await get("notes/all-notes");
+  assert.deepEqual(timeout.mock.calls.map(call => call.arguments[0]), [50000, 20000]);
+});

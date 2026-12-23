@@ -112,7 +112,7 @@ test("storage events invalidate an open research session before a same-name owne
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: original.title }));
   fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: "pilot" } });
-  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.click(screen.getByRole("button", { name: "Pin quote" }));
   fireEvent.click(within(screen.getByRole("region", { name: "Sources" })).getByRole("button", { name: "Open original" }));
   const [signal] = getAllUserNotes.mock.calls.find(([signal]) => signal);

@@ -23,8 +23,8 @@ const steps = [
     selector: ".bright-new",
   },
   {
-    title: "Open PDF sources",
-    copy: "Select PDF sources below the note title. The panel opens on the right on a wide screen and below the title on a smaller screen. Choose PDF to browse, or drop a file into the panel.",
+    title: "Open Add from a PDF",
+    copy: "Select Add from a PDF below the note title. The panel opens on the right on a wide screen and below the title on a smaller screen. Choose PDF to browse, or drop a file into the panel.",
     selector: ".pdf-sources-trigger",
   },
   {
@@ -115,8 +115,8 @@ function SampleNote({ step, advance }) {
         <span>No notes yet.</span>
       </div>}
       {step === 1 && <div className="notes-tour-sample-paper"><strong>Weekend reading</strong>
-        <button type="button" className="bright-secondary notes-tour-target" aria-label="Practice: PDF sources" onClick={advance}>
-          <span aria-hidden="true">▸</span> PDF sources
+        <button type="button" className="bright-secondary notes-tour-target" aria-label="Practice: Add from a PDF" onClick={advance}>
+          <span aria-hidden="true">▸</span> Add from a PDF
         </button><p>Choose PDF · or drop a PDF here</p>
       </div>}
       {step === 2 && <div className="notes-tour-sample-paper"><strong>reading-list.pdf</strong>

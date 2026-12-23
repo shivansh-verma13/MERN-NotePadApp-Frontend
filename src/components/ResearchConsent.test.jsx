@@ -34,7 +34,7 @@ async function selectPassage(label = "Try a demo answer") {
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
   fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: question } });
-  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   fireEvent.click(screen.getByRole("button", { name: "Pin quote" }));
   fireEvent.click(disclosure);
   const choices = screen.getByRole("group", { name: "Passages to include" });
@@ -54,7 +54,7 @@ test("a disabled or missing synthetic capability leaves local keyword evidence u
   fireEvent.click(screen.getByText("0 selected notes"));
   fireEvent.click(screen.getByRole("checkbox", { name: "Pilot plan" }));
   fireEvent.change(screen.getByLabelText("Words to find"), { target: { value: question } });
-  fireEvent.click(screen.getByRole("button", { name: "Find passages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByRole("button", { name: "Pin quote" });
   expect(api.get).toHaveBeenCalledWith("/research/capabilities", { signal: expect.any(AbortSignal) });
   expect(api.post).not.toHaveBeenCalled();
@@ -132,25 +132,26 @@ test("leaving the Folio aborts confirmation and never restores the preview or re
   expect(screen.queryByRole("button", { name: "Run demo" })).toBeNull();
 });
 
-test("live research shows the Cloudflare destination and sends only after consent", async () => {
+test("live research names no provider and sends only after consent", async () => {
   api.get.mockResolvedValue({ data: { available: true, synthetic: false } });
   api.post.mockResolvedValueOnce({ data: {
     ...preview, synthetic: false,
-    display: { ...preview.display, destination: "Cloudflare Workers AI", privacyTerms: "Cloudflare reads only the preview." },
+    display: { ...preview.display, destination: "Secure processing", privacyTerms: "Cloudflare reads only the preview." },
   } }).mockResolvedValueOnce({ data: {
     synthetic: false, status: "answered", omitted: 0,
     items: [{ kind: "claim", support: "qualified", accounts: [{ text: quote, citations: [{ ...selection, quote }] }] }],
   } });
   openFolio();
-  await selectPassage("Ask AI about these notes");
+  await selectPassage("Ask Margin about these notes");
   const heading = await screen.findByRole("heading", { name: "Review question and passages" });
   expect(heading).toHaveFocus();
-  expect(screen.getByText("Cloudflare Workers AI")).toBeVisible();
-  const send = screen.getByRole("button", { name: "Send to Cloudflare" });
+  expect(document.body).not.toHaveTextContent(/cloudflare/i);
+  expect(screen.getByText(/sent securely, and only when you press Send/)).toBeVisible();
+  const send = screen.getByRole("button", { name: "Send" });
   expect(send).toBeDisabled();
   expect(api.post).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("checkbox", { name: /Allow Cloudflare/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Allow this question/ }));
   fireEvent.click(send);
-  expect(await screen.findByRole("heading", { name: "AI-suggested lines from your notes" })).toHaveFocus();
+  expect(await screen.findByRole("heading", { name: "Lines Margin picked from your notes" })).toHaveFocus();
   expect(api.post).toHaveBeenNthCalledWith(2, "/research/confirm", { previewId, explicitConsent: true }, { signal: expect.any(AbortSignal) });
 });

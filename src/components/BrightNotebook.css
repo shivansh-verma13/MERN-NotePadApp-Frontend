@@ -443,3 +443,75 @@
   .bright-save-tools { flex-wrap: wrap; justify-content: flex-end; }
   .bright-save-status { max-width: none; }
 }
+
+.bright-ends { min-width: 0; padding: 0 clamp(1rem, 2.6vw, 2.5rem) 2rem; background: var(--bright-desk); }
+.bright-ends-column { max-width: 45rem; margin-inline: auto; }
+.bright-ends-column header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; padding-block: 1.25rem 1rem; }
+.bright-ends-column h1 { margin: 0; font: 400 clamp(2.2rem, 3.4vw, 2.9rem)/1.12 var(--bright-display); }
+.bright-ends-column header p { margin: 0; color: var(--bright-muted); font-size: .9rem; }
+.bright-ends-sheet { padding: .75rem clamp(1rem, 2.4vw, 1.9rem) 1.25rem; border-radius: 8px; background: var(--bright-sheet); box-shadow: 0 2px 14px #112e2518; }
+.bright-ends ul { margin: 0; padding: 0; list-style: none; }
+.bright-ends li { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--bright-line); }
+.bright-ends label { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: .75rem; min-width: 0; min-height: 44px; cursor: pointer; }
+.bright-ends input { grid-row: span 2; width: 18px; height: 18px; margin: 0; accent-color: var(--bright-green); }
+.bright-ends :is(strong, small) { min-width: 0; overflow-wrap: anywhere; }
+.bright-ends small, .bright-ends-help { color: var(--bright-muted); font-size: .875rem; }
+.bright-ends em { flex: none; padding: .1rem .5rem; border-radius: 4px; background: var(--bright-desk); font-size: .75rem; font-style: normal; }
+.bright-ends .bright-error { color: var(--bright-danger); }
+
+/* This reminds me: a bar under the note, or a card beside it when there is room. */
+.bright-reminds { position: sticky; bottom: 0; z-index: 2; width: 100%; max-width: 52rem; margin-inline: auto; }
+.bright-reminds-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding: .65rem var(--bright-panel-space);
+  border: 1px solid var(--bright-line);
+  border-radius: 10px 10px 0 0;
+  background: var(--bright-paper);
+  overflow-wrap: anywhere;
+}
+.bright-reminds h2 { margin: 0; font: 700 .95rem/1.4 var(--bright-font); }
+.bright-reminds p { margin: .4rem 0; }
+.bright-reminds mark { background: linear-gradient(transparent 45%, #f4d77a 45%); color: inherit; }
+.bright-reminds-more { display: none; grid-column: 1 / -1; max-height: 40dvh; overflow-y: auto; }
+.bright-reminds--open .bright-reminds-more { display: block; }
+
+@media (min-width: 1280px) {
+  .bright-editor:has(> .bright-reminds):not(:has(.pdf-sources[data-expanded="true"])) {
+    display: grid;
+    grid-template-columns: minmax(0, 52rem) 16rem;
+    grid-template-rows: auto 1fr;
+    justify-content: center;
+    column-gap: 1.25rem;
+  }
+  .bright-editor:has(> .bright-reminds):not(:has(.pdf-sources[data-expanded="true"])) > :is(.bright-editor-tools, .bright-sheet) { grid-column: 1; margin-inline: 0; }
+  .bright-editor:has(> .bright-reminds):not(:has(.pdf-sources[data-expanded="true"])) > .bright-editor-tools { grid-row: 1; }
+  .bright-editor:has(> .bright-reminds):not(:has(.pdf-sources[data-expanded="true"])) > .bright-sheet { grid-row: 2; }
+  .bright-editor:not(:has(.pdf-sources[data-expanded="true"])) > .bright-reminds { position: static; grid-column: 2; grid-row: 2; align-self: start; }
+  .bright-editor:not(:has(.pdf-sources[data-expanded="true"])) .bright-reminds-card { display: block; padding: 1.1rem; border-radius: 10px; background: var(--bright-sheet); }
+  .bright-editor:not(:has(.pdf-sources[data-expanded="true"])) .bright-reminds-more { display: block; max-height: none; }
+  .bright-editor:not(:has(.pdf-sources[data-expanded="true"])) :is(.bright-reminds-toggle, .bright-reminds-inline) { display: none; }
+}
+
+/* On phones the sections become tabs along the bottom. */
+@media (max-width: 920px) {
+  .bright-workspace:not(.bright-workspace--editing) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  .bright-sidebar nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    justify-content: space-around;
+    padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--bright-line);
+    background: var(--bright-paper);
+    color: var(--bright-ink);
+  }
+  .bright-sidebar nav button { border-bottom: 3px solid transparent; border-radius: 0; }
+  .bright-sidebar nav button:hover, .bright-sidebar nav button[aria-current] { background: transparent; }
+  .bright-sidebar nav button[aria-current] { border-bottom-color: var(--bright-yellow); }
+  .bright-sidebar nav svg { display: none; }
+  .bright-sidebar nav :focus-visible { outline-color: var(--bright-focus); }
+  .bright-screen .bright-new { grid-row: 2; }
+}

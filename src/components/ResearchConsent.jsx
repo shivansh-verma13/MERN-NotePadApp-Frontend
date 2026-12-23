@@ -24,7 +24,7 @@ function isMatchingPreview(data, question, pins, synthetic, intent) {
   const display = data?.display;
   return data?.status === "preview" && data.synthetic === synthetic && data.intent === intent &&
     typeof data.previewId === "string" && /^[\w-]{43}$/.test(data.previewId) &&
-    display?.question === question && display.destination === (synthetic ? "Local synthetic fixture" : "Cloudflare Workers AI") &&
+    display?.question === question && display.destination === (synthetic ? "Local synthetic fixture" : "Secure processing") &&
     typeof display.privacyTerms === "string" && display.privacyTerms.trim().length > 0 &&
     Array.isArray(display.excerpts) && display.excerpts.length === pins.length &&
     display.excerpts.every((excerpt, index) => {
@@ -94,7 +94,7 @@ export default function ResearchConsent({ mode, question, pins, contextKey, init
   if (mode === null) return <p className="folio-status">Search matches words in your browser.</p>;
 
   return <details className="folio-consent">
-    <summary>{intent === "summary" ? "Summarize saved PDF text" : mode ? "Try a demo answer" : "Ask AI about these notes"}<ExpandMoreIcon /></summary>
+    <summary>{intent === "summary" ? "Summarize saved PDF text" : mode ? "Try a demo answer" : "Ask Margin about these notes"}<ExpandMoreIcon /></summary>
     <ConsentFlow key={JSON.stringify([contextKey, mode])} synthetic={mode} question={question} pins={pins}
       initialKeys={initialKeys} intent={intent}
       recheckSession={recheckSession} sourceAction={sourceAction} renderSummary={renderSummary} />
@@ -192,8 +192,8 @@ function ConsentFlow({ synthetic, question, pins, initialKeys, intent, recheckSe
       const message = Object.hasOwn(messages, status) ? messages[status] :
         "The demo couldn’t finish. Review the passages to try again.";
       setError(synthetic ? message : status === "budget-unavailable"
-        ? "AI is busy or has reached today’s limit. Try again later."
-        : message.replace("The demo", "AI"));
+        ? "Margin is busy or has reached today’s limit. Try again later."
+        : message.replace("The demo", "Margin"));
     } finally {
       if (operation.current === controller) {
         operation.current = null;
@@ -203,9 +203,9 @@ function ConsentFlow({ synthetic, question, pins, initialKeys, intent, recheckSe
   }
 
   return <div className="folio-consent-body">
-    <p>{summarizing ? "Choose saved PDF passages for the summary. You’ll review the exact text before sending it." : synthetic ? "Use fictional notes only. Choose up to five pinned passages for the demo." : "Choose up to five passages. Review what Cloudflare will receive before you send it."}</p>
+    <p>{summarizing ? "Choose saved PDF passages for the summary. You’ll review the exact text before sending it." : synthetic ? "Use fictional notes only. Choose up to five pinned passages for the demo." : "Choose up to five passages. Review what will be sent before you send it."}</p>
     {!question && <p>Enter a question in the search field.</p>}
-    {!pins.length && <p>Choose Ask AI on a matching passage, or pin a quote to include it.</p>}
+    {!pins.length && <p>Pin a quote from a matching passage to include it.</p>}
     {pins.length > 0 && <fieldset>
       <legend>Passages to include</legend>
       {pins.map(pin => {
@@ -228,25 +228,25 @@ function ConsentFlow({ synthetic, question, pins, initialKeys, intent, recheckSe
     {preview && <div className="folio-consent-preview">
       <h3 ref={followupHeading} tabIndex={-1}>Review question and passages</h3>
       <p><strong>Question</strong> {preview.display.question}</p>
-      <p><strong>Destination</strong> {preview.display.destination}</p>
-      <p>{preview.display.privacyTerms}</p>
+      {synthetic && <p><strong>Destination</strong> {preview.display.destination}</p>}
+      <p>{synthetic ? preview.display.privacyTerms : "The question and passages shown here are sent securely, and only when you press Send."}</p>
       <p className="folio-status">Up to 5 passages, 1,000 characters each and 4,000 total. The preview expires within 2 minutes.</p>
       <ol>{preview.display.excerpts.map((excerpt, index) => <li key={anchorKey(chosen[index])}>
         <strong>{chosen[index].title}</strong>
         <blockquote>{excerpt.quote}</blockquote>
       </li>)}</ol>
       <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
-        {synthetic ? "Allow this demo to use the question and passages above." : "Allow Cloudflare to read this question and these passages once."}</label>
+        {synthetic ? "Allow this demo to use the question and passages above." : "Allow this question and these passages to be read once."}</label>
       <button type="button" className="folio-primary" disabled={!consent}
-        onClick={() => run("confirm")}>{synthetic ? "Run demo" : "Send to Cloudflare"}</button>
+        onClick={() => run("confirm")}>{synthetic ? "Run demo" : "Send"}</button>
     </div>}
     {result && <div className="folio-consent-result">
-      <h3 ref={followupHeading} tabIndex={-1}>{summarizing ? "Suggested summary" : synthetic ? "Demo answer" : "AI-suggested lines from your notes"}</h3>
-      {result.status === "abstained" && <p>{summarizing ? "AI couldn’t find lines to include in a summary." : synthetic ? "The demo found too little support for an answer." : "AI couldn’t find a line to answer your question."}</p>}
+      <h3 ref={followupHeading} tabIndex={-1}>{summarizing ? "Suggested summary" : synthetic ? "Demo answer" : "Lines Margin picked from your notes"}</h3>
+      {result.status === "abstained" && <p>{summarizing ? "Margin couldn’t find lines to include in a summary." : synthetic ? "The demo found too little support for an answer." : "Margin couldn’t find a line to answer your question."}</p>}
       {result.omitted > 0 && <p>Left out {result.omitted} {result.omitted === 1 ? "item" : "items"} with too little support.</p>}
       {summarizing && result.status === "answered" && renderSummary?.(result, citation => sourceFor(citation, chosen))}
       {result.items.map((item, index) => <article key={index}>
-        {item.kind === "contradiction" && <h4>Unresolved contradiction</h4>}
+        {item.kind === "contradiction" && <h4>Your notes disagree</h4>}
         {synthetic && item.support === "qualified" && <p className="folio-status">Partly supported</p>}
         {item.accounts.map((account, accountIndex) => <div key={accountIndex}>
           {synthetic && <p>{account.text}</p>}

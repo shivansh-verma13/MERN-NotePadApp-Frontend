@@ -94,12 +94,12 @@ export default function SignUp() {
             <div className="bright-field">
               <label htmlFor="bright-password">Password</label>
               <input id="bright-password" autoComplete={registering ? "new-password" : "current-password"}
-                required minLength={6} maxLength={72} name="password" type="password" value={password}
+                required minLength={registering ? 12 : 6} maxLength={72} name="password" type="password" value={password}
                 aria-describedby={registering ? "bright-password-help" : undefined}
                 onChange={event => setPassword(event.target.value)} />
-              {registering && <p id="bright-password-help">Use at least 6 characters.</p>}
+              {registering && <p id="bright-password-help">Use at least 12 characters.</p>}
             </div>
-            {!registering && <details className="notes-recovery-extra"><summary>Use an account ID</summary><div className="bright-field">
+            {!registering && <details className="notes-recovery-extra"><summary>Trouble signing in?</summary><div className="bright-field">
               <label htmlFor="notes-login-account-id">Account ID (optional)</label>
               <input id="notes-login-account-id" value={accountId} onChange={event => setAccountId(event.target.value)} maxLength={24} pattern="[a-f0-9]{24}" />
             </div></details>}
