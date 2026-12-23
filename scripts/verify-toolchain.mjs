@@ -38,15 +38,15 @@ try {
       headerRules[rulePath][line.slice(0, colon).trim()] = line.slice(colon + 1).trim();
     }
   }
-  const { "Content-Security-Policy-Report-Only": policy, ...pageHeaders } = headerRules["/*"];
+  const { "Content-Security-Policy": policy, ...pageHeaders } = headerRules["/*"];
   assert.deepEqual(pageHeaders, {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "microphone=(self), camera=()",
-  }, "page headers: CSP stays report-only and no opener policy (VideoMeet export needs window.opener)");
+  }, "page headers: CSP is enforced and no opener policy (VideoMeet export needs window.opener)");
   for (const directive of ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com",
-    "frame-src 'self' https://challenges.cloudflare.com", "object-src 'none'", "frame-ancestors 'none'"]) {
+    "frame-src 'self' https://challenges.cloudflare.com", "connect-src 'self'", "base-uri 'self'", "form-action 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
     assert.ok(policy.split("; ").includes(directive), `CSP declares ${directive}`);
   }
   const { config: proxyRoute } = await import("../netlify/functions/notes-proxy.mjs");

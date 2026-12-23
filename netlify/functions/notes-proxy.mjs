@@ -8,7 +8,12 @@ const MAX_PHOTO_BODY = 600 * 1024;
 // Margin replies take longer than note calls, and may follow a server wake-up.
 const TIMEOUT = 20000;
 const MARGIN_TIMEOUT = 50000;
-const jsonError = (message, status) => Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } });
+// public/_headers covers files only, so replies from this function carry their own.
+const REPLY_HEADERS = {
+  "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+};
+const jsonError = (message, status) => Response.json({ message }, { status, headers: REPLY_HEADERS });
 
 export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) {
   return async (request, context) => {
@@ -69,7 +74,7 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
       if (upstream.status >= 300 && upstream.status < 400) return jsonError("Unexpected API redirect", 502);
       const responseHeaders = new Headers(upstream.headers);
       for (const name of ["Content-Length", "Content-Encoding", "Transfer-Encoding", "Connection"]) responseHeaders.delete(name);
-      responseHeaders.set("Cache-Control", "no-store");
+      for (const [name, value] of Object.entries(REPLY_HEADERS)) responseHeaders.set(name, value);
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch {
       return jsonError("API temporarily unavailable. Please retry.", 502);

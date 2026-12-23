@@ -24,6 +24,8 @@ test("proxy signs the platform IP, preserves API cookies and never trusts client
     .update(JSON.stringify([String(now), "192.0.2.5", "POST", "/notepad/user/login?mode=test"])).digest("hex"));
   assert.match(response.headers.get("Set-Cookie"), /HttpOnly/);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.match(response.headers.get("Content-Security-Policy"), /default-src 'none'/);
   assert.equal(forwarded.redirect, "manual");
 });
 
