@@ -104,6 +104,10 @@ const MARGIN_TIMEOUT = 55000;
 export const getMarginSettings = async signal => (await api.get("/ai/settings", { signal, timeout: MARGIN_TIMEOUT })).data;
 export const setMarginFeature = async (feature, on, version) => (await api.patch("/ai/settings", { feature, on, version }, { timeout: MARGIN_TIMEOUT })).data;
 export const askMargin = async (body, signal) => (await api.post("/ai/ask", body, { signal, timeout: MARGIN_TIMEOUT })).data;
+export const getMarginVoice = async signal => (await api.get("/ai/voice", { signal, timeout: MARGIN_TIMEOUT })).data;
+export const setMarginVoice = async (on, version) => (await api.patch("/ai/voice", { on, version }, { timeout: MARGIN_TIMEOUT })).data;
+// A clip that is slow to come is not worth waiting for; the browser's voice takes over.
+export const speakMargin = async (body, signal) => (await api.post("/ai/voice/speak", body, { signal, responseType: "blob", timeout: 10000 })).data;
 export const tidyWords = async (text, signal) => (await api.post("/ai/tidy", { text }, { signal, timeout: MARGIN_TIMEOUT })).data;
 export const readNotePhoto = async (photo, signal) =>
   (await api.post("/ai/photo", photo, { signal, timeout: MARGIN_TIMEOUT, headers: { "Content-Type": "image/jpeg" } })).data;

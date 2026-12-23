@@ -48,7 +48,7 @@ beforeEach(() => {
   spoken = [];
   voices = [{ localService: false, lang: "en-US", name: "Online" }, { localService: true, lang: "en-US", name: "Device" }];
   window.SpeechRecognition = Recognition;
-  window.speechSynthesis = { getVoices: () => voices, speak: utterance => spoken.push(utterance), cancel: vi.fn() };
+  window.speechSynthesis = { getVoices: () => voices, speak: utterance => { if (utterance.text) spoken.push(utterance); }, cancel: vi.fn() };
   window.SpeechSynthesisUtterance = function Utterance(text) { this.text = text; };
   window.localStorage.clear();
   Range.prototype.getClientRects = () => [];
@@ -124,16 +124,18 @@ test("Ask needs consent first, then answers with the quoted line and opens the n
   expect(document.body).not.toHaveTextContent(/cloudflare|\bAI\b/i);
 });
 
-test("a second press is ignored and a slow reply says the notebook is waking up", async () => {
+test("a second press is ignored and a slow reply says what is happening as time passes", async () => {
   askMargin.mockReturnValue(new Promise(() => {}));
   await openAsk();
   vi.useFakeTimers();
   ask();
   ask("Again?");
   expect(askMargin).toHaveBeenCalledTimes(1);
-  expect(screen.getByText("Looking through your notes…")).toBeVisible();
+  expect(screen.getByText("Sure, give me a second to go through your notes…")).toBeVisible();
   act(() => vi.advanceTimersByTime(3000));
-  expect(screen.getByText("Waking up your notebook…")).toBeVisible();
+  expect(screen.getByText("Reading the lines that match best…")).toBeVisible();
+  act(() => vi.advanceTimersByTime(7000));
+  expect(screen.getByText(/taking longer than usual/)).toBeVisible();
 });
 
 test("not found offers nearby notes, and running out offers search instead", async () => {
@@ -155,10 +157,36 @@ test("Listen uses only a voice built into the device and stops on leaving", asyn
   await openAsk();
   ask();
   fireEvent.click(await screen.findByRole("button", { name: "Listen" }));
-  expect(spoken.map(item => [item.text, item.voice.name])).toEqual([["The lock-in is 11 months.", "Device"]]);
+  expect(spoken.map(item => [item.text, item.voice.name])).toEqual([["Okay, so... right, here it is.", "Device"], ["The lock-in is 11 months.", "Device"], ["Yeah, that's from your note, Flat visit.", "Device"]]);
   window.speechSynthesis.cancel.mockClear();
   fireEvent.click(nav().getByRole("button", { name: "All notes" }));
   expect(window.speechSynthesis.cancel).toHaveBeenCalled();
+});
+
+test("a natural online voice is used only after it is turned on", async () => {
+  voices = [...voices, { localService: false, lang: "en-US", name: "Aria Online (Natural)" }];
+  askMargin.mockResolvedValue(answered);
+  await openAsk();
+  ask();
+  fireEvent.click(await screen.findByRole("button", { name: "Listen" }));
+  expect(new Set(spoken.map(item => item.voice.name))).toEqual(new Set(["Device"]));
+  fireEvent.click(screen.getByText("Margin and privacy", { selector: "button" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Natural voice" }));
+  spoken.length = 0;
+  fireEvent.click(nav().getByRole("button", { name: "Ask" }));
+  fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+  expect(new Set(spoken.map(item => item.voice.name))).toEqual(new Set(["Aria Online (Natural)"]));
+  window.localStorage.removeItem("notes-natural-voice");
+});
+
+test("an allowed online voice prefers the British male one", async () => {
+  voices = [...voices, { localService: false, lang: "en-US", name: "Aria Online (Natural)" }, { localService: false, lang: "en-GB", name: "Google UK English Male" }];
+  window.localStorage.setItem("notes-natural-voice", "on");
+  askMargin.mockResolvedValue(answered);
+  await openAsk();
+  ask();
+  fireEvent.click(await screen.findByRole("button", { name: "Listen" }));
+  expect(new Set(spoken.map(item => item.voice.name))).toEqual(new Set(["Google UK English Male"]));
 });
 
 test("without a device voice or speech recognition, Listen and Speak are not offered", async () => {
@@ -182,7 +210,7 @@ test("asking out loud listens, looks, then answers aloud with the source", async
   await act(async () => click("Done"));
   expect(await screen.findByText("Margin is answering")).toBeVisible();
   expect(askMargin).toHaveBeenCalledWith({ question: "how long is the lock-in" }, expect.any(AbortSignal));
-  expect(spoken.map(item => item.text)).toEqual(["The lock-in is 11 months."]);
+  expect(spoken.map(item => item.text)).toEqual([expect.stringMatching(/^(Sure|Okay)/), "Okay, so... right, here it is.", "The lock-in is 11 months.", "Yeah, that's from your note, Flat visit."]);
   expect(screen.getByText(/From “Flat visit”/)).toBeVisible();
   click("Stop voice");
   expect(screen.queryByRole("button", { name: "Stop voice" })).toBeNull();

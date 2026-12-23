@@ -24,12 +24,14 @@ export default function Privacy() {
         <li><strong>Ask my notebook:</strong> your question, and your previous one for a follow-up, with the lines from your notes that match and the titles of those notes.</li>
         <li><strong>Tidy what you say:</strong> the words you spoke, as text.</li>
         <li><strong>Read photos of handwriting:</strong> the photo. It is made smaller first, which also leaves out its location and camera details. Notes does not save the photo.</li>
+        <li><strong>Margin’s voice</strong> (a separate switch, off until you turn it on): the words of an answer, which come from your notes, and the titles of those notes, to be turned into speech by an outside voice service. It is told not to use them to improve its models. Notes keeps a count of the characters spoken, not the words or the sound.</li>
       </ul>
       <p>If you are offered a PDF summary, or ask Margin about passages you chose, your question and those passages are sent only when you press Send.</p>
       <p>A PDF you open stays on your device. Notes saves only the text you add.</p>
 
       <h2>Speaking to Notes</h2>
       <p>Your browser turns speech into text, and may use an online service to do it. This happens even before Margin tidies anything. If you would rather it did not, type instead.</p>
+      <p>Answers read aloud use a voice on your device. If you turn on Natural voice, the answer’s text is sent to your browser’s online voice service to be read out. If you turn on Margin’s voice, it is sent to the outside voice service described above, and your browser’s voice is used whenever that one can’t be.</p>
 
       <h2>The browser check</h2>
       <p>Creating an account, or signing in after several wrong tries, may show a check that you are a person. It is run by an outside service, which receives details about your browser and network address.</p>

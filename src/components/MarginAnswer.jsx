@@ -1,10 +1,8 @@
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
 import { resetTime } from "../helpers/margin";
+import { closer, notFound, opener, quoted, spokenParts } from "../helpers/spoken";
 
-const notFound = "I couldn’t find that in your notes.";
-
-export const spokenParts = entry => entry.status === "answered" ? entry.sentences.map(sentence => sentence.text) : [notFound];
 
 function Source({ source, number, note, onOpen }) {
   return <li className="margin-cite">
@@ -31,13 +29,12 @@ export function Answer({ entry, notes, onOpen, voice }) {
   if (entry.status === "not-found") return <div className="margin-answer"><Nearby nearby={entry.nearby} notes={notes} onOpen={onOpen} /></div>;
   const playing = voice.speaking === entry.id;
   return <div className="margin-answer">
-    {entry.sentences.map((sentence, index) => {
-      const exact = sentence.sources.length === 1 && entry.sources[sentence.sources[0]].quote === sentence.text;
-      return <p key={index}>
-        {exact ? <>From your note: “{sentence.text}”</> : sentence.text}
-        {sentence.sources.map(source => <sup key={source}>{source + 1}</sup>)}
-      </p>;
-    })}
+    <p>{opener(entry)}</p>
+    {entry.sentences.map((sentence, index) => <p key={index}>
+      {quoted(entry, sentence) ? <>“{sentence.text}”</> : sentence.text}
+      {sentence.sources.map(source => <sup key={source}>{source + 1}</sup>)}
+    </p>)}
+    <p>{closer(entry)}</p>
     <ol className="margin-cites" aria-label="Lines from your notes">
       {entry.sources.map((source, index) => <Source key={index} source={source} number={index + 1} onOpen={onOpen}
         note={notes.find(note => note._id === source.noteId)} />)}

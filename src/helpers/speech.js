@@ -49,11 +49,40 @@ export function startLevelMeter(onLevel) {
   };
 }
 
-// Only voices built into this device, so answer text is never sent elsewhere to be spoken.
-export function localVoice() {
-  const voices = window.speechSynthesis?.getVoices().filter(voice => voice.localService === true) ?? [];
+const NATURAL_KEY = "notes-natural-voice";
+
+export function naturalVoiceOn() {
+  try { return window.localStorage.getItem(NATURAL_KEY) === "on"; } catch { return false; }
+}
+
+export function setNaturalVoice(on) {
+  try { window.localStorage.setItem(NATURAL_KEY, on ? "on" : "off"); } catch { /* storage is blocked */ }
+}
+
+const quality = voice => /natural|neural/i.test(voice.name) ? 3
+  : /premium|enhanced|siri/i.test(voice.name) ? 2 : /google/i.test(voice.name) ? 1 : 0;
+
+// Liked by ear; taken first when online voices are allowed.
+const preferred = voice => voice.name === "Google UK English Male" ? 1 : 0;
+
+// Online voices send the text away to be spoken, so they are used only after the person says yes.
+function bestVoice(online) {
+  const voices = window.speechSynthesis?.getVoices()
+    .filter(voice => voice.localService === true || (online && quality(voice) > 0)) ?? [];
   const language = (navigator.language || "en").toLowerCase();
-  return voices.find(voice => voice.lang?.toLowerCase() === language)
-    ?? voices.find(voice => voice.lang?.slice(0, 2).toLowerCase() === language.slice(0, 2))
+  const fit = voice => (voice.lang?.toLowerCase() === language ? 2 : 0) + (voice.default ? 1 : 0);
+  const same = voices.filter(voice => voice.lang?.slice(0, 2).toLowerCase() === language.slice(0, 2));
+  return same.sort((a, b) => preferred(b) - preferred(a) || quality(b) - quality(a) || fit(b) - fit(a))[0]
     ?? voices.find(voice => voice.default) ?? voices[0] ?? null;
 }
+
+export const localVoice = () => bestVoice(naturalVoiceOn());
+
+/** True when saying yes to online voices would give a better one. */
+export function betterVoiceAvailable() {
+  const online = bestVoice(true);
+  return !naturalVoiceOn() && Boolean(online) && online.localService === false;
+}
+
+/** True when this browser has a natural voice that works only online. */
+export const hasOnlineVoice = () => bestVoice(true)?.localService === false;

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import MicIcon from "@mui/icons-material/Mic";
 import AskOutLoud from "./AskOutLoud";
 import { Answer, UsedUp } from "./MarginAnswer";
-import { ConsentCard, Working } from "./MarginParts";
+import { ConsentCard, Searching, VoiceOffer } from "./MarginParts";
 import { askMargin } from "../helpers/api-communicators";
 import { recogniser } from "../helpers/speech";
-import { useLocalVoice, useMarginRequest } from "../helpers/use-margin";
+import { useMarginRequest, useVoice } from "../helpers/use-margin";
 
 function readReply(data) {
   if (data?.status === "answered" && Array.isArray(data.sources) && data.sources.length && Array.isArray(data.sentences)
@@ -15,6 +15,24 @@ function readReply(data) {
   return null;
 }
 
+const OFFERED_KEY = "notes-voice-offered";
+
+/** The hosted voice is offered once on a device, after there is an answer to speak. */
+function useVoiceOffer(margin, hasAnswer) {
+  const [seen] = useState(() => {
+    try { return window.localStorage.getItem(OFFERED_KEY) === "yes"; } catch { return true; }
+  });
+  const [closed, setClosed] = useState(false);
+  const show = !seen && !closed && hasAnswer && margin.voice?.available === true && !margin.voice.on;
+
+  useEffect(() => {
+    if (!show) return;
+    try { window.localStorage.setItem(OFFERED_KEY, "yes"); } catch { /* offered again next visit */ }
+  }, [show]);
+
+  return show ? { margin, onClose: () => setClosed(true) } : null;
+}
+
 // The chat lives only in this component, so logging out clears it.
 export default function AskMargin({ margin, notes, active, readAloud, onOpenSource, onSearch, onLeave, onVoiceChange }) {
   const [entries, setEntries] = useState([]);
@@ -22,7 +40,9 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   const [talking, setTalking] = useState(false);
   const [usedUpAt, setUsedUpAt] = useState(null);
   const request = useMarginRequest();
-  const voice = useLocalVoice();
+  const hosted = Boolean(margin.voice?.available && margin.voice.on);
+  const voice = useVoice(hosted);
+  const offer = useVoiceOffer(margin, entries.some(entry => entry.status === "answered"));
   const log = useRef(null);
   const input = useRef(null);
   const speakButton = useRef(null);
@@ -89,6 +109,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
     const asked = question.trim();
     if (!asked || request.pending) return;
     setQuestion("");
+    stop();
     send(asked);
   }
 
@@ -104,8 +125,8 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
     <ConsentCard feature="ask" margin={margin} title="Before your first question" turnOn="Turn on Margin" decline="Not now" onDecline={onLeave} />
   </div>;
 
-  if (talking && active) return <AskOutLoud send={send} cancel={cancel} waking={request.waking} voice={voice} readAloud={readAloud}
-    notes={notes} usedUp={usedUp} resetsAt={usedUpAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
+  if (talking && active) return <AskOutLoud send={send} cancel={cancel} voice={voice} readAloud={readAloud}
+    offer={offer} hosted={hosted} notes={notes} usedUp={usedUp} resetsAt={usedUpAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
 
   return <div className="margin-page margin-page--chat">
     <header>
@@ -116,15 +137,19 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
       {!entries.length && <p className="margin-muted">Ask anything you’ve written down. Every answer shows the lines it came from. This chat is cleared when you log out.</p>}
       {entries.map(entry => <article key={entry.id}>
         <h2 className="margin-question">{entry.question}</h2>
-        {entry.status === "pending" ? <Working waking={request.waking}>Looking through your notes…</Working>
+        {entry.status === "pending" ? <Searching />
           : entry.status === "error" ? <div className="margin-answer">
             <p className="bright-error">{entry.error}</p>
             {!usedUp && <button type="button" className="bright-secondary margin-outline" disabled={request.pending}
-              onClick={() => send(entry.question)}>Try again</button>}
+              onClick={() => {
+                stop();
+                send(entry.question);
+              }}>Try again</button>}
           </div>
             : <Answer entry={entry} notes={notes} onOpen={onOpenSource} voice={voice} />}
       </article>)}
     </div>
+    {offer && <VoiceOffer {...offer} />}
     {usedUp ? <UsedUp resetsAt={usedUpAt ?? margin.resetsAt} onSearch={onSearch} />
       : <form className="margin-composer" onSubmit={submit}>
         <label className="bright-visually-hidden" htmlFor="margin-question">Ask Margin about your notes</label>
@@ -133,6 +158,8 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
         {recogniser() && <button type="button" ref={speakButton} className="bright-icon" aria-label="Speak your question" title="Speak your question"
           disabled={request.pending} onClick={() => {
             stop();
+            // This tap is the one that lets a phone play the spoken reply later.
+            voice.unlock();
             setTalking(true);
           }}><MicIcon aria-hidden="true" /></button>}
         <button type="submit" className="bright-primary" disabled={!question.trim() || request.pending}>Ask</button>

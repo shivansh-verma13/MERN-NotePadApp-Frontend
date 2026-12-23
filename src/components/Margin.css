@@ -10,6 +10,8 @@
 .bright-screen .bright-error { color: var(--bright-danger); }
 .bright-screen .margin-outline { border: 1px solid var(--bright-outline); }
 .margin-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .85rem; }
+.margin-searching { display: flex; align-items: center; gap: .6rem; width: fit-content; max-width: 90%; margin: 0 0 1rem; padding: .6rem 1rem; border-radius: 12px; border: 1px solid #112e251f; }
+.margin-voice .margin-searching { margin-inline: auto; }
 .margin-working { display: flex; align-items: center; justify-content: center; gap: .5rem; color: var(--bright-muted); }
 .bright-screen .margin-link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: #634800; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 
