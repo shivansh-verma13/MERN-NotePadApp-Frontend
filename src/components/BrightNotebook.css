@@ -389,6 +389,8 @@
 
 .bright-screen .bright-forgot { min-height: 44px; padding: .2rem; border: 0; background: transparent; color: #634800; text-decoration: underline; text-underline-offset: 3px; }
 
+.bright-auth-progress { margin: 0; color: var(--bright-muted); }
+.bright-auth-progress:empty { display: none; }
 .bright-check { min-height: 65px; min-width: 0; }
 .bright-check p { margin: .4rem 0 0; color: var(--bright-danger); }
 .bright-auth-privacy { display: flex; justify-content: center; gap: 1.5rem; margin: .85rem 0 0; }

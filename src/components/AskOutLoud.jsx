@@ -6,7 +6,7 @@ import { betterVoiceAvailable, setNaturalVoice } from "../helpers/speech";
 import { closer, opener, searchingPart, spokenParts } from "../helpers/spoken";
 
 /** Ask by voice: listening, looking, then an answer on screen and aloud. */
-export default function AskOutLoud({ send, cancel, voice, readAloud, offer, hosted, notes, usedUp, resetsAt, onOpen, onSearch, onClose }) {
+export default function AskOutLoud({ send, cancel, voice, readAloud, offer, hosted, notes, usedUp, usedUpReason, resetsAt, onOpen, onSearch, onClose }) {
   const orb = useRef(null);
   const heading = useRef(null);
   const turn = useRef(0);
@@ -91,7 +91,7 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
             <p>{closer(entry)}</p>
             <small>From “{source.title}”: {source.quote}{entry.sources.length > 1 && ` (and ${entry.sources.length - 1} more in the chat)`}</small>
           </>}
-          {usedUp && entry.status === "error" && <UsedUp resetsAt={resetsAt} onSearch={onSearch} />}
+          {usedUp && entry.status === "error" && <UsedUp reason={usedUpReason} resetsAt={resetsAt} onSearch={onSearch} />}
         </div>}
       </div>
       <div className="margin-voice-actions">

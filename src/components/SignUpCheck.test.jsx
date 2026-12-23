@@ -74,6 +74,98 @@ test("sign-in shows the check only after the server asks for it", async () => {
   await waitFor(() => expect(window.turnstile.reset).toHaveBeenCalled());
 });
 
+const busy = () => ({ response: { status: 429, headers: { "retry-after": "10" }, data: { status: "busy" } } });
+
+function openLogin(login) {
+  useAuth.mockReturnValue({ login, isLoggedIn: false });
+  const view = show();
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  type("Username", "synthetic");
+  type("Password", "test password");
+  return view;
+}
+
+test("under pressure, sign-in passes the check and carries on without another click", async () => {
+  const login = vi.fn().mockRejectedValueOnce(refused(403, { status: "turnstile-required" })).mockResolvedValue(undefined);
+  openLogin(login);
+  submit("Log in");
+  await waitFor(() => expect(widgets.at(-1)?.action).toBe("sign-in"));
+  expect(screen.getByRole("status")).toHaveTextContent("Signing you in. One quick browser check first.");
+  expect(screen.getByRole("button", { name: "Signing you in…" })).toBeDisabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  act(() => widgets.at(-1).callback("token-3"));
+  await waitFor(() => expect(login).toHaveBeenLastCalledWith("synthetic", "test password", undefined, "token-3"));
+  expect(login).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+});
+
+test("if the check cannot load, sign-in says so at once and can be tried again", async () => {
+  vi.stubEnv("REACT_APP_TURNSTILE_SITE_KEY", "");
+  const login = vi.fn().mockRejectedValue(refused(403, { status: "turnstile-required" }));
+  openLogin(login);
+  for (const times of [1, 2]) {
+    submit("Log in");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Complete the browser check");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled());
+    expect(login).toHaveBeenCalledTimes(times);
+  }
+});
+
+describe("a busy server", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const wait = ms => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  test("sign-in waits and tries again by itself, with a new token each time", async () => {
+    const login = vi.fn().mockRejectedValueOnce(busy()).mockRejectedValueOnce(refused(403, { status: "turnstile-required" }))
+      .mockRejectedValueOnce(busy()).mockResolvedValue(undefined);
+    openLogin(login);
+    submit("Log in");
+    await wait(0);
+    expect(screen.getByRole("status")).toHaveTextContent("Notes is busy right now. Signing you in as soon as there is room.");
+    expect(login).toHaveBeenCalledTimes(1);
+    await wait(10000);
+    expect(login).toHaveBeenCalledTimes(2);
+    act(() => widgets.at(-1).callback("token-4"));
+    await wait(0);
+    expect(login).toHaveBeenLastCalledWith("synthetic", "test password", undefined, "token-4");
+    act(() => widgets.at(-1).callback("token-5"));
+    await wait(10000);
+    expect(login).toHaveBeenLastCalledWith("synthetic", "test password", undefined, "token-5");
+    expect(login).toHaveBeenCalledTimes(4);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  test("sign-in gives up in the end, says why, and keeps the details", async () => {
+    const login = vi.fn().mockRejectedValue(busy());
+    openLogin(login);
+    submit("Log in");
+    await wait(60000);
+    expect(screen.getByRole("alert")).toHaveTextContent("Notes is busy right now. Nothing was changed.");
+    expect(screen.getByLabelText("Password")).toHaveValue("test password");
+    const calls = login.mock.calls.length;
+    expect(calls).toBeGreaterThanOrEqual(5);
+    await wait(60000);
+    expect(login).toHaveBeenCalledTimes(calls);
+  });
+
+  test("leaving the page stops the retries, and a slow reply is explained", async () => {
+    const login = vi.fn().mockRejectedValue(busy());
+    const view = openLogin(login);
+    submit("Log in");
+    await wait(0);
+    view.unmount();
+    await wait(60000);
+    expect(login).toHaveBeenCalledTimes(1);
+
+    openLogin(vi.fn(() => new Promise(() => {})));
+    submit("Log in");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await wait(3000);
+    expect(screen.getByRole("status")).toHaveTextContent("Signing you in. This is taking a little longer than usual.");
+  });
+});
+
 test("without a site key nothing is rendered", () => {
   vi.stubEnv("REACT_APP_TURNSTILE_SITE_KEY", "");
   useAuth.mockReturnValue({ isLoggedIn: false });

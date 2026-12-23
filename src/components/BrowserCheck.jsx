@@ -21,15 +21,16 @@ function loadCheck() {
 }
 
 /** The "are you a person" check. Renders nothing when no site key is configured.
- * Each token works once, so raise `attempts` after every submit to get a new one. */
-export default function BrowserCheck({ action, attempts, onToken }) {
+ * Each token works once, so raise `attempts` after every submit to get a new one.
+ * `onUnavailable` is called when there will be no token at all. */
+export default function BrowserCheck({ action, attempts, onToken, onUnavailable }) {
   const siteKey = process.env.REACT_APP_TURNSTILE_SITE_KEY;
   const holder = useRef(null);
   const widget = useRef(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!siteKey) return;
+    if (!siteKey) return void onUnavailable?.();
     let gone = false;
     loadCheck().then(() => {
       if (gone) return;
@@ -42,14 +43,18 @@ export default function BrowserCheck({ action, attempts, onToken }) {
         "expired-callback": () => onToken(""),
         "error-callback": () => onToken(""),
       });
-    }).catch(() => { if (!gone) setFailed(true); });
+    }).catch(() => {
+      if (gone) return;
+      setFailed(true);
+      onUnavailable?.();
+    });
     return () => {
       gone = true;
       if (widget.current !== null) window.turnstile?.remove(widget.current);
       widget.current = null;
       onToken("");
     };
-  }, [siteKey, action, onToken]);
+  }, [siteKey, action, onToken, onUnavailable]);
 
   useEffect(() => {
     if (!attempts || widget.current === null) return;

@@ -4,6 +4,7 @@ import {
   getEmailRecoveryCapability, getEmailRecoverySettings, enrollRecoveryEmail,
   requestEmailReset, verifyRecoveryEmail, confirmEmailReset,
 } from "../helpers/api-communicators";
+import { BUSY_MESSAGE, isBusy } from "../helpers/busy";
 import "./BrightNotebook.css";
 import "./PasswordRecovery.css";
 import "./EmailRecovery.css";
@@ -25,7 +26,7 @@ function useSubmission() {
       return result;
     } catch (failure) {
       const status = failure?.response?.status;
-      const text = status === 429 ? "Too many attempts. Wait a few minutes and try again." : error(status);
+      const text = isBusy(failure) ? BUSY_MESSAGE : status === 429 ? "Too many attempts. Wait a few minutes and try again." : error(status);
       setMessage({ type: "alert", text });
       return null;
     } finally {

@@ -152,6 +152,13 @@ test("not found offers nearby notes, and running out offers search instead", asy
   expect(screen.getByRole("searchbox", { name: "Search notes" })).toHaveFocus();
 });
 
+test("a limit says whose it was", async () => {
+  askMargin.mockRejectedValueOnce({ response: { status: 429, data: { status: "used-up", scope: "new-accounts", resetsAt: "2026-12-24T00:00:00.000Z" } } });
+  await openAsk();
+  ask("Who has the key?");
+  expect(await screen.findByText(/Newer accounts have used up what they share today\. Questions come back at/)).toBeVisible();
+});
+
 test("Listen uses only a voice built into the device and stops on leaving", async () => {
   askMargin.mockResolvedValue(answered);
   await openAsk();

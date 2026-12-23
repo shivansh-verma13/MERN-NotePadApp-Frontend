@@ -4,11 +4,13 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import { useAuth } from "../context/AuthContext";
+import { BUSY_MESSAGE, isBusy } from "../helpers/busy";
 
 const failure = error => {
   const status = error?.response?.status;
   if (status === 400 || status === 403) return "That password didn’t match. Your account was not deleted.";
   if (status === 409) return "Your account changed. Sign in again, then retry.";
+  if (isBusy(error)) return BUSY_MESSAGE;
   if (status === 429) return "Too many tries. Wait a while, then try again.";
   return "Couldn’t confirm the deletion. Reload and try signing in to check.";
 };

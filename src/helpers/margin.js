@@ -14,6 +14,14 @@ const messages = {
   timeout: "Margin took too long. Please try again.",
 };
 
+// Whose limit was reached. Without one of these, the general sentence above is used.
+const usedUpBy = {
+  you: "You’ve used today’s free allowance.",
+  share: "You’ve used a lot today, and what is left is kept for other people.",
+  "new-accounts": "Newer accounts have used up what they share today.",
+  everyone: "Today’s free use has run out for everyone.",
+};
+
 /** Turns a failed Margin request into a fixed kind and our own wording. */
 export function marginFailure(error) {
   const code = error?.response?.status;
@@ -22,7 +30,9 @@ export function marginFailure(error) {
   if (code === 401) kind = "signed-out";
   else if (code === 404) kind = "not-available";
   else if (error?.code === "ECONNABORTED") kind = "timeout";
-  return { kind, message: messages[kind] ?? messages.unavailable, resetsAt: error?.response?.data?.resetsAt };
+  const scope = error?.response?.data?.scope;
+  const reason = kind === "used-up" && Object.hasOwn(usedUpBy, scope) ? usedUpBy[scope] : undefined;
+  return { kind, message: reason ?? messages[kind] ?? messages.unavailable, resetsAt: error?.response?.data?.resetsAt, reason };
 }
 
 export function resetTime(resetsAt) {

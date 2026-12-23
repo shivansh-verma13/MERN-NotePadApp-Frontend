@@ -1,11 +1,12 @@
 import { PasswordReset } from "./PasswordRecovery.jsx";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./BrightNotebook.css";
 import NotesFieldGuide from "./NotesFieldGuide";
 import BrowserCheck from "./BrowserCheck";
+import { BUSY_MESSAGE, busyDelay, isBusy, pause } from "../helpers/busy";
 
 const checkMessages = {
   "turnstile-required": "Complete the browser check, then try again.",
@@ -14,10 +15,17 @@ const checkMessages = {
   "accounts-full": "Sign-up is full right now.",
 };
 
+const SLOW_MS = 3000;
+// Long enough to click something, if the check wants more than a moment.
+const CHECK_MS = 60000;
+// How long to keep trying a busy server before saying so.
+const PATIENCE_MS = 45000;
+
 function accountError(error, fallback, registering = false) {
   const status = error?.response?.data?.status;
   // These come before the general 503 reply: no account was created.
   if (Object.hasOwn(checkMessages, status)) return checkMessages[status];
+  if (isBusy(error)) return BUSY_MESSAGE;
   if ([502, 503, 504].includes(error?.response?.status)
     || (!error?.response && ["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"].includes(error?.code))) {
     return registering
@@ -45,7 +53,12 @@ export default function SignUp() {
   const [loginCheck, setLoginCheck] = useState(false);
   const [checkToken, setCheckToken] = useState("");
   const [attempts, setAttempts] = useState(0);
+  // Said only while a request takes longer than usual.
+  const [progress, setProgress] = useState("");
   const submitting = useRef(false);
+  const tokenWanted = useRef(null);
+  const checkMissing = useRef(false);
+  const left = useRef(false);
   const title = useRef(null);
   const auth = useAuth();
   const navigate = useNavigate();
@@ -55,18 +68,89 @@ export default function SignUp() {
     if (auth?.isLoggedIn) navigate("/notes", { replace: true });
   }, [auth?.isLoggedIn, navigate]);
 
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      tokenWanted.current?.("");
+    };
+  }, []);
+
+  const receiveToken = useCallback(token => {
+    setCheckToken(token);
+    if (token) tokenWanted.current?.(token);
+  }, []);
+  const noToken = useCallback(() => {
+    checkMissing.current = true;
+    tokenWanted.current?.("");
+  }, []);
+
+  /** The next token from the browser check, or "" if none comes. */
+  function nextToken() {
+    setCheckToken("");
+    setAttempts(count => count + 1);
+    if (checkMissing.current) return "";
+    return new Promise(resolve => {
+      const settle = token => {
+        clearTimeout(timer);
+        tokenWanted.current = null;
+        resolve(token);
+      };
+      const timer = setTimeout(() => settle(""), CHECK_MS);
+      tokenWanted.current = settle;
+    });
+  }
+
+  /**
+   * Sends the form. If the server wants the browser check first, or is busy, this carries on by
+   * itself, so that people wait a little instead of being told to try again.
+   */
+  async function sendPatiently(send) {
+    const doing = registering ? "Creating your account" : "Signing you in";
+    const started = Date.now();
+    const slow = setTimeout(() => setProgress(doing + ". This is taking a little longer than usual."), SLOW_MS);
+    let token = checkToken;
+    let checking = registering || loginCheck;
+    try {
+      for (;;) {
+        try {
+          return await send(token);
+        } catch (error) {
+          const wanted = !registering && error?.response?.data?.status === "turnstile-required";
+          const busy = isBusy(error);
+          if (left.current || !(wanted || busy) || Date.now() - started > PATIENCE_MS) throw error;
+          clearTimeout(slow);
+          setProgress(wanted ? "Signing you in. One quick browser check first."
+            : "Notes is busy right now. " + doing + " as soon as there is room.");
+          if (wanted) {
+            checking = true;
+            setLoginCheck(true);
+          }
+          const renewed = checking ? nextToken() : "";
+          if (busy) await pause(busyDelay(error));
+          token = await renewed;
+          if (left.current || (wanted && !token)) throw error;
+        }
+      }
+    } finally {
+      clearTimeout(slow);
+      setProgress("");
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
     setPending(true);
     setErrorMessage("");
-    const check = checkToken ? [checkToken] : [];
     try {
-      if (registering) await auth.register(name, username, password, ...check);
-      else if (check.length) await auth.login(username, password, accountId.trim() || undefined, ...check);
-      else if (accountId) await auth.login(username, password, accountId.trim());
-      else await auth.login(username, password);
+      await sendPatiently(token => {
+        const check = token ? [token] : [];
+        if (registering) return auth.register(name, username, password, ...check);
+        if (token) return auth.login(username, password, accountId.trim() || undefined, token);
+        return accountId ? auth.login(username, password, accountId.trim()) : auth.login(username, password);
+      });
     } catch (error) {
       const data = error?.response?.data;
       if (!registering && (data?.turnstile === "required" || data?.status?.startsWith?.("turnstile-"))) setLoginCheck(true);
@@ -89,6 +173,7 @@ export default function SignUp() {
   function switchMode() {
     setErrorMessage("");
     setLoginCheck(false);
+    checkMissing.current = false;
     setParams(registering ? { mode: "login" } : {}, { replace: true });
     title.current?.focus();
   }
@@ -127,10 +212,11 @@ export default function SignUp() {
               <input id="notes-login-account-id" value={accountId} onChange={event => setAccountId(event.target.value)} maxLength={24} pattern="[a-f0-9]{24}" />
             </div></details>}
             {(registering || loginCheck) && <BrowserCheck key={registering ? "sign-up" : "sign-in"}
-              action={registering ? "sign-up" : "sign-in"} attempts={attempts} onToken={setCheckToken} />}
+              action={registering ? "sign-up" : "sign-in"} attempts={attempts} onToken={receiveToken} onUnavailable={noToken} />}
+            <p className="bright-auth-progress" role="status">{progress}</p>
             {errorMessage && <p className="bright-auth-error" role="alert">{errorMessage}</p>}
             <button className="bright-primary" type="submit" disabled={pending}>
-              {pending ? registering ? "Creating account…" : "Logging in…" : action}
+              {pending ? registering ? "Creating account…" : "Signing you in…" : action}
             </button>
           </form>
           <p className="bright-auth-switch">

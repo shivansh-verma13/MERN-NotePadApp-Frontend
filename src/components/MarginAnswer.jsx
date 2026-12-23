@@ -46,10 +46,10 @@ export function Answer({ entry, notes, onOpen, voice }) {
   </div>;
 }
 
-export function UsedUp({ resetsAt, onSearch }) {
+export function UsedUp({ reason, resetsAt, onSearch }) {
   return <section className="margin-card" aria-label="No questions left today">
     <h2>That’s all for today</h2>
-    <p>Today’s free questions are used up. They come back {resetTime(resetsAt)}. Search still works.</p>
+    <p>{reason ?? "Today’s free questions are used up."} Questions come back {resetTime(resetsAt)}. Search still works.</p>
     <div className="margin-row"><button type="button" className="bright-primary" onClick={onSearch}>Search instead</button></div>
   </section>;
 }
