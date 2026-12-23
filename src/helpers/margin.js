@@ -6,6 +6,7 @@ const messages = {
   "wrong-type": "That picture couldn’t be sent. Try another one.",
   "used-up": "Today’s free use has run out.",
   busy: "Margin is still working on your last request.",
+  overloaded: "Margin is busy right now. Try again in a few seconds.",
   "too-many": "Too many requests. Wait a minute, then try again.",
   unusable: "Margin couldn’t read the reply. Please try again.",
   off: "Margin is switched off right now.",

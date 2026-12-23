@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { voiceDetail } from "./MarginParts";
 import { marginFailure } from "../helpers/margin";
-import { localVoice } from "../helpers/speech";
+import { hasOnlineVoice, localVoice, naturalVoiceOn, setNaturalVoice } from "../helpers/speech";
 
 const sent = [
   ["ask", "Ask my notebook", "Your question and the matching lines are sent securely when you ask."],
@@ -20,16 +21,19 @@ export default function MarginSettings({ margin, readAloud, setReadAloud, remind
   const heading = useRef(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const voice = Boolean(localVoice());
+  const hosted = margin.voice?.available === true;
+  const voice = Boolean(localVoice()) || Boolean(hosted && margin.voice.on);
+  const [natural, setNatural] = useState(naturalVoiceOn);
   const { ask } = margin.features;
 
   useEffect(() => { heading.current?.focus(); }, []);
 
-  async function apply(changes) {
+  async function apply(changes, voiceOn) {
     setSaving(true);
     setError("");
     try {
       for (const [feature, on] of changes) await margin.change(feature, on);
+      if (voiceOn !== undefined) await margin.changeVoice(voiceOn);
     } catch (failure) {
       const reason = marginFailure(failure);
       margin.fail(reason);
@@ -44,14 +48,23 @@ export default function MarginSettings({ margin, readAloud, setReadAloud, remind
       {error && <p className="bright-error" role="alert">{error}</p>}
       {sent.map(([feature, title, detail]) => <Toggle key={feature} id={"margin-set-" + feature} title={title} detail={detail}
         on={margin.features[feature].on} disabled={saving} onChange={on => apply([[feature, on]])} />)}
+      {hosted && <Toggle id="margin-set-voice" title="Margin’s voice" on={margin.voice.on} disabled={saving}
+        onChange={on => apply([], on)} detail={"A warmer, more human voice. " + voiceDetail} />}
       <Toggle id="margin-set-aloud" title="Read answers aloud" on={voice && readAloud} disabled={!voice} onChange={setReadAloud}
-        detail={voice ? "When you ask by voice, Margin answers with a voice built into this device." : "This device has no built-in voice."} />
+        detail={voice ? "When you ask by voice, Margin answers out loud." : "This device has no built-in voice."} />
+      {hasOnlineVoice() && <Toggle id="margin-set-natural" title="Natural voice" on={natural} onChange={on => {
+        setNaturalVoice(on);
+        setNatural(on);
+      }} detail="Sounds more human. The answer’s text is sent to your browser’s online voice service to be read out." />}
       <Toggle id="margin-set-remind" title="This reminds me" detail="Works on your device. Nothing is sent." on={remind} onChange={setRemind} />
       <p className="margin-muted">Today: {ask.used} of {ask.limit} questions used.</p>
       <button type="button" className="bright-danger" disabled={saving} onClick={() => {
         setReadAloud(false);
+        setNaturalVoice(false);
+        setNatural(false);
         setRemind(false);
-        apply(sent.filter(([feature]) => margin.features[feature].on).map(([feature]) => [feature, false]));
+        apply(sent.filter(([feature]) => margin.features[feature].on).map(([feature]) => [feature, false]),
+          hosted && margin.voice.on ? false : undefined);
       }}>Turn everything off</button>
     </div>
   </div>;

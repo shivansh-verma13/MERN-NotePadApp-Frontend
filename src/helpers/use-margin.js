@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getMarginSettings, setMarginFeature } from "./api-communicators";
+import { getMarginSettings, getMarginVoice, setMarginFeature, setMarginVoice } from "./api-communicators";
+import { createClipPlayer, createClips } from "./hosted-voice";
 import { marginFailure } from "./margin";
 import { localVoice, recogniser, startLevelMeter, worksOnDevice } from "./speech";
 
 const FEATURES = ["ask", "photo", "tidy"];
+const readVoice = data => data?.available === true && typeof data.on === "boolean" ? data : null;
 const readSettings = data => data?.available === true && FEATURES.every(name => data.features?.[name]) ? data : null;
 
 /** What Margin offers this account. Anything but a clear yes hides it. */
@@ -34,6 +36,25 @@ export function useMarginSettings(ready, recheckSession) {
     };
   }, [ready, recheckSession]);
 
+  // Asked for separately: a server without the hosted voice leaves everything else as it was.
+  const [hostedVoice, setHostedVoice] = useState(null);
+  const offered = Boolean(settings);
+  useEffect(() => {
+    if (!offered) return;
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const data = await getMarginVoice(controller.signal);
+        if (!controller.signal.aborted) setHostedVoice(readVoice(data));
+      } catch { /* the browser's voice is used */ }
+    })();
+    return () => controller.abort();
+  }, [offered]);
+
+  const changeVoice = useCallback(async on => {
+    setHostedVoice(readVoice(await setMarginVoice(on, hostedVoice.version)));
+  }, [hostedVoice]);
+
   const change = useCallback(async (feature, on) => {
     const data = await setMarginFeature(feature, on, settings.features[feature].version);
     setSettings(readSettings(data));
@@ -51,7 +72,8 @@ export function useMarginSettings(ready, recheckSession) {
     }
   }, [recheckSession]);
 
-  return { available: Boolean(settings), features: settings?.features, resetsAt: settings?.resetsAt, change, patch, fail };
+  return { available: Boolean(settings), features: settings?.features, resetsAt: settings?.resetsAt, change, patch, fail,
+    voice: offered ? hostedVoice : null, changeVoice };
 }
 
 /** One request at a time, with a note when the server is slow to wake. */
@@ -110,46 +132,133 @@ export function usePreference(key) {
   return [on, set];
 }
 
-export function useLocalVoice() {
-  const [voice, setVoice] = useState(localVoice);
+/**
+ * Says an answer aloud: in the hosted voice when `hosted`, otherwise, and whenever
+ * that fails, in the browser's own. One thing is said at a time.
+ */
+export function useVoice(hosted) {
+  const [local, setLocal] = useState(localVoice);
   const [speaking, setSpeaking] = useState(null);
-  const turn = useRef(0);
+  const current = useRef(null);
+  const clips = useRef(null);
+  const player = useRef(null);
+  clips.current ??= createClips();
+  player.current ??= createClipPlayer();
 
   useEffect(() => {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    const update = () => setVoice(localVoice());
+    const update = () => setLocal(localVoice());
     update();
     synth.addEventListener?.("voiceschanged", update);
     return () => synth.removeEventListener?.("voiceschanged", update);
   }, []);
 
-  const stop = useCallback(() => {
-    turn.current += 1;
+  const halt = useCallback(() => {
+    current.current?.controller.abort();
+    current.current = null;
+    player.current.stop();
     window.speechSynthesis?.cancel();
     setSpeaking(null);
   }, []);
 
-  const speak = useCallback((id, parts) => {
+  const stop = useCallback(() => {
+    halt();
+    clips.current.cancel();
+  }, [halt]);
+
+  useEffect(() => {
+    const [audio, stored] = [player.current, clips.current];
+    return () => {
+      current.current?.controller.abort();
+      current.current = null;
+      stored.clear();
+      audio.close();
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const primed = useRef(false);
+
+  /** Call from a tap, before anything is waited for, or a phone will not play the reply. */
+  const unlock = useCallback(() => {
+    if (hosted) player.current.unlock();
+    // The browser's voice needs its own first word from a tap, in case it has to take over.
+    if (!primed.current && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      primed.current = true;
+      window.speechSynthesis.speak(new window.SpeechSynthesisUtterance(""));
+    }
+  }, [hosted]);
+
+  /** Fetches fixed lines ahead of time, so the first one starts at once. */
+  const prepare = useCallback(parts => {
+    if (hosted) parts.forEach(part => clips.current.get(part).catch(() => {}));
+  }, [hosted]);
+
+  const finish = useCallback(turn => {
+    if (current.current !== turn) return;
+    current.current = null;
+    setSpeaking(null);
+  }, []);
+
+  const sayLocally = useCallback((turn, parts) => {
     const chosen = localVoice();
-    if (!chosen || !parts.length) return;
-    stop();
-    const mine = turn.current;
-    const done = () => { if (turn.current === mine) setSpeaking(null); };
+    if (!chosen) return finish(turn);
+    turn.local = true;
     parts.forEach((part, index) => {
-      const utterance = new window.SpeechSynthesisUtterance(part);
+      const utterance = new window.SpeechSynthesisUtterance(part.text);
       utterance.voice = chosen;
       utterance.lang = chosen.lang;
-      if (index === parts.length - 1) utterance.onend = done;
-      utterance.onerror = done;
+      if (index === parts.length - 1) {
+        turn.last = utterance;
+        utterance.onend = () => { if (turn.last === utterance) finish(turn); };
+      }
+      utterance.onerror = () => finish(turn);
       window.speechSynthesis.speak(utterance);
     });
+  }, [finish]);
+
+  const play = useCallback(async turn => {
+    turn.playing = true;
+    while (turn.queue.length) {
+      const [part, next] = turn.queue;
+      try {
+        const clip = clips.current.get(part);
+        // Fetch the following one while this one plays.
+        if (next) clips.current.get(next).catch(() => {});
+        const audio = await clip;
+        if (current.current !== turn) return;
+        await player.current.play(audio, turn.controller.signal);
+        if (current.current !== turn) return;
+        turn.queue.shift();
+      } catch {
+        // The rest of this reply is read by the browser, so two voices never talk at once.
+        if (current.current === turn) sayLocally(turn, turn.queue.splice(0));
+        return;
+      }
+    }
+    turn.playing = false;
+    finish(turn);
+  }, [finish, sayLocally]);
+
+  /** `after` lets what is already being said finish first. */
+  const speak = useCallback((id, parts, { after = false } = {}) => {
+    const useHosted = hosted && !clips.current.usedUp();
+    if ((!useHosted && !localVoice()) || !parts.length) return;
+    let turn = after ? current.current : null;
+    if (!turn) {
+      halt();
+      turn = { controller: new AbortController(), queue: [], local: !useHosted, playing: false };
+      current.current = turn;
+      if (useHosted) player.current.unlock();
+    }
     setSpeaking(id);
-  }, [stop]);
+    if (turn.local) return sayLocally(turn, parts);
+    turn.queue.push(...parts);
+    if (!turn.playing) play(turn);
+  }, [hosted, halt, play, sayLocally]);
 
-  useEffect(() => () => { window.speechSynthesis?.cancel(); }, []);
-
-  return { available: Boolean(voice), speaking, speak, stop };
+  return { available: hosted || Boolean(local), speaking, speak, stop, unlock, prepare };
 }
 
 const problems = {

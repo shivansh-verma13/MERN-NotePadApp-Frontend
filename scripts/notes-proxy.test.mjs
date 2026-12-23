@@ -133,3 +133,12 @@ test("Margin routes wait 50 seconds for the API and other routes 20", async t =>
   await get("notes/all-notes");
   assert.deepEqual(timeout.mock.calls.map(call => call.arguments[0]), [50000, 20000]);
 });
+
+test("proxy passes spoken audio through byte for byte", async () => {
+  const sound = Uint8Array.from([0x49, 0x44, 0x33, 0xff, 0xfb, 0x00, 0x80]);
+  const proxy = createProxy({ secret: randomBytes(32).toString("hex"),
+    fetchImpl: async () => new Response(sound, { headers: { "Content-Type": "audio/mpeg" } }) });
+  const response = await proxy(new Request("https://notes.example.test/notepad/ai/voice/speak", { method: "POST", body: "{}" }), { ip: "192.0.2.1" });
+  assert.equal(response.headers.get("Content-Type"), "audio/mpeg");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), sound);
+});

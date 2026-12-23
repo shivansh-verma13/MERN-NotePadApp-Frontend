@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { checkAuth, userLogin, userDeleteAccount, userLogout, userSignUp } from "../helpers/api-communicators";
+import { setNaturalVoice } from "../helpers/speech";
 
 const AuthContext = createContext(null);
 const SESSION_EPOCH_KEY = "notes.session-epoch";
@@ -87,6 +88,8 @@ export const AuthProvider = ({ children }) => {
     const extra = turnstileToken ? [accountId, turnstileToken] : accountId ? [accountId] : [];
     const data = await userLogin(username, password, ...extra);
     finishAuth(attempt);
+    // The next person on this browser has not agreed to an online voice.
+    setNaturalVoice(false);
     setUsername(data.name);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
     setIsOwner(data.inbox === true);
@@ -98,6 +101,8 @@ export const AuthProvider = ({ children }) => {
     const attempt = ++generation.current;
     const data = await userSignUp(name, username, password, ...(turnstileToken ? [turnstileToken] : []));
     finishAuth(attempt);
+    // The next person on this browser has not agreed to an online voice.
+    setNaturalVoice(false);
     setIsOwner(false);
     setUsername(data.userName);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
@@ -109,6 +114,8 @@ export const AuthProvider = ({ children }) => {
     const attempt = ++generation.current;
     await userLogout();
     finishAuth(attempt);
+    // The next person on this browser has not agreed to an online voice.
+    setNaturalVoice(false);
     setUsername("");
     setStatus("anonymous");
   };
@@ -116,6 +123,8 @@ export const AuthProvider = ({ children }) => {
   const deleteAccount = async password => {
     await userDeleteAccount(password);
     finishAuth(++generation.current);
+    // The next person on this browser has not agreed to an online voice.
+    setNaturalVoice(false);
     setUsername("");
     setStatus("anonymous");
   };

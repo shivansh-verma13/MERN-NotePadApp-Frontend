@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Nearby, spokenParts, UsedUp } from "./MarginAnswer";
-import { clock, Orb, Working } from "./MarginParts";
+import { Nearby, UsedUp } from "./MarginAnswer";
+import { clock, Orb, Searching, VoiceOffer } from "./MarginParts";
 import { useDictation } from "../helpers/use-margin";
+import { betterVoiceAvailable, setNaturalVoice } from "../helpers/speech";
+import { closer, opener, searchingPart, spokenParts } from "../helpers/spoken";
 
 /** Ask by voice: listening, looking, then an answer on screen and aloud. */
-export default function AskOutLoud({ send, cancel, waking, voice, readAloud, notes, usedUp, resetsAt, onOpen, onSearch, onClose }) {
+export default function AskOutLoud({ send, cancel, voice, readAloud, offer, hosted, notes, usedUp, resetsAt, onOpen, onSearch, onClose }) {
   const orb = useRef(null);
   const heading = useRef(null);
   const turn = useRef(0);
@@ -13,6 +15,10 @@ export default function AskOutLoud({ send, cancel, waking, voice, readAloud, not
   const [entry, setEntry] = useState(null);
   const dictation = useDictation(orb);
   const { start, cancel: stopListening } = dictation;
+  const [waiting, setWaiting] = useState(searchingPart);
+  const { prepare } = voice;
+
+  useEffect(() => { if (readAloud) prepare([waiting]); }, [readAloud, prepare, waiting]);
 
   useEffect(() => {
     heading.current?.focus();
@@ -26,23 +32,30 @@ export default function AskOutLoud({ send, cancel, waking, voice, readAloud, not
 
   async function done() {
     const mine = ++turn.current;
+    voice.unlock();
     const heard = (await dictation.stop()).slice(0, 500);
     if (turn.current !== mine) return;
     if (!heard) return setStage("unheard");
     setQuestion(heard);
     setStage("looking");
+    // Say something while the answer is fetched, so the wait is not silent.
+    if (readAloud) voice.speak("searching", [waiting]);
     const reply = await send(heard);
     if (turn.current !== mine) return;
     if (!reply) return onClose();
     setEntry(reply);
     setStage("answering");
-    if (readAloud && reply.status !== "error") voice.speak(reply.id, spokenParts(reply));
+    if (!readAloud) return;
+    if (reply.status === "error") voice.stop();
+    else voice.speak(reply.id, spokenParts(reply), { after: true });
   }
 
   function again() {
     turn.current += 1;
     cancel();
     voice.stop();
+    voice.unlock();
+    setWaiting(searchingPart());
     setEntry(null);
     setQuestion("");
     setStage("listening");
@@ -55,7 +68,7 @@ export default function AskOutLoud({ send, cancel, waking, voice, readAloud, not
   const source = answered ? entry.sources[0] : null;
   const label = failed || stage === "unheard" ? "Not listening"
     : stage === "listening" ? dictation.ended ? "Stopped listening" : "Listening"
-      : stage === "looking" ? "Looking through your notes" : "Margin is answering";
+      : stage === "looking" ? "One moment" : "Margin is answering";
 
   return <div className="margin-page margin-voice-page">
     <header><h1 tabIndex={-1} ref={heading}>Ask out loud</h1><p className="margin-muted">Searches all your notes</p></header>
@@ -66,14 +79,16 @@ export default function AskOutLoud({ send, cancel, waking, voice, readAloud, not
       <div className="margin-voice-words">
         <p className="margin-state" role="status">{label}{stage === "listening" && dictation.listening && <span aria-hidden="true"> · {clock(dictation.seconds)}</span>}</p>
         {stage === "listening" && <p className="margin-said">{dictation.text}</p>}
-        {stage === "looking" && <><p className="margin-said">{question}</p>{waking && <Working waking />}</>}
+        {stage === "looking" && <><p className="margin-said">{question}</p><Searching /></>}
         {(failed || stage === "unheard") && <p className="bright-error" role="alert">{dictation.error || "I didn’t catch that."}</p>}
         {stage === "answering" && <div className="margin-said margin-said--big" aria-live="polite">
           <p className="margin-muted">You asked: {question}</p>
           {entry.status === "error" && !usedUp && <p className="bright-error" role="alert">{entry.error}</p>}
           {entry.status === "not-found" && <Nearby nearby={entry.nearby} notes={notes} onOpen={onOpen} />}
           {answered && <>
+            <p>{opener(entry)}</p>
             {entry.sentences.map((sentence, index) => <p key={index}><mark>{sentence.text}</mark></p>)}
+            <p>{closer(entry)}</p>
             <small>From “{source.title}”: {source.quote}{entry.sources.length > 1 && ` (and ${entry.sources.length - 1} more in the chat)`}</small>
           </>}
           {usedUp && entry.status === "error" && <UsedUp resetsAt={resetsAt} onSearch={onSearch} />}
@@ -91,6 +106,13 @@ export default function AskOutLoud({ send, cancel, waking, voice, readAloud, not
         <button type="button" className="bright-secondary margin-outline" onClick={onClose}>{stage === "answering" ? "Back to chat" : "Cancel"}</button>
       </div>
     </div>
+    {stage === "answering" && offer && <VoiceOffer {...offer} />}
+    {stage === "answering" && answered && !offer && !hosted && betterVoiceAvailable() && <p className="margin-foot">
+      Sounds robotic? <button type="button" className="margin-link" onClick={() => {
+        setNaturalVoice(true);
+        voice.speak(entry.id, spokenParts(entry));
+      }}>Use a more natural voice</button>. Answers are then read out by your browser’s online voice service.
+    </p>}
     <p className="margin-foot">Your browser turns speech into text, and may use an online service to do it.</p>
   </div>;
 }
