@@ -45,7 +45,8 @@ try {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "microphone=(self), camera=()",
   }, "page headers: CSP stays report-only and no opener policy (VideoMeet export needs window.opener)");
-  for (const directive of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+  for (const directive of ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com",
+    "frame-src 'self' https://challenges.cloudflare.com", "object-src 'none'", "frame-ancestors 'none'"]) {
     assert.ok(policy.split("; ").includes(directive), `CSP declares ${directive}`);
   }
   const { config: proxyRoute } = await import("../netlify/functions/notes-proxy.mjs");
@@ -82,7 +83,7 @@ try {
   assert.equal(entry.status, 200);
   assert.match(entry.headers.get("content-type"), /javascript/);
   assert.ok(!(await entry.text()).includes("<React.StrictMode>"), "JSX was transformed");
-  for (const route of ["/", "/auth", "/notes"]) {
+  for (const route of ["/", "/auth", "/notes", "/privacy"]) {
     const response = await fetch(`${devURL}${route}`, { headers: { Accept: "text/html" } });
     assert.equal(response.status, 200);
     const devHTML = await response.text();
@@ -106,7 +107,7 @@ try {
   assert.ok(scripts.length > 0);
   built = await preview({ preview: { port: 0, strictPort: false }, logLevel: "error" });
   const builtURL = `http://127.0.0.1:${built.httpServer.address().port}`;
-  for (const route of ["/", "/auth", "/notes"]) {
+  for (const route of ["/", "/auth", "/notes", "/privacy"]) {
     const response = await fetch(`${builtURL}${route}`, { headers: { Accept: "text/html" } });
     assert.equal(response.status, 200);
     assert.equal(await response.text(), html, "preview deep routes serve the built SPA");

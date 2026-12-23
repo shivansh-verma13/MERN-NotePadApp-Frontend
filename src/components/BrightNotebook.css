@@ -385,6 +385,18 @@
 
 .bright-screen .bright-forgot { min-height: 44px; padding: .2rem; border: 0; background: transparent; color: #634800; text-decoration: underline; text-underline-offset: 3px; }
 
+.bright-check { min-height: 65px; min-width: 0; }
+.bright-check p { margin: .4rem 0 0; color: var(--bright-danger); }
+.bright-auth-privacy { margin: .85rem 0 0; }
+.bright-screen .bright-auth-privacy a, .bright-screen .bright-privacy-back { display: inline-flex; align-items: center; min-height: 44px; color: #634800; text-underline-offset: 3px; }
+.bright-privacy { background: var(--bright-desk); }
+.bright-privacy .bright-auth-header { justify-content: space-between; gap: 1rem; background: var(--bright-paper); }
+.bright-privacy-sheet { width: min(calc(100% - 2rem), 42rem); margin: 1.5rem auto 2.5rem; padding: clamp(1.2rem, 4vw, 2.6rem); border-radius: 8px; background: var(--bright-sheet); box-shadow: 0 2px 14px #112e2518; overflow-wrap: anywhere; }
+.bright-privacy-sheet h1 { margin: 0 0 .4rem; font: 400 clamp(2.4rem, 5vw, 3.2rem)/1.1 var(--bright-display); }
+.bright-privacy-sheet h2 { margin: 1.8rem 0 .4rem; padding-bottom: .3rem; border-bottom: 1px solid var(--bright-line); font: 400 1.7rem/1.2 var(--bright-display); }
+.bright-privacy-sheet ul { padding-left: 1.2rem; }
+.bright-privacy-sheet li { margin-bottom: .4rem; }
+
 .bright-find { min-width: 0; background: var(--bright-paper); }
 .bright-find .research-folio {
   --folio-paper: var(--bright-paper);

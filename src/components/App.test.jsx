@@ -370,6 +370,19 @@ test("a definitive create rejection allows correction and gives the next save a 
   expect(createNote.mock.calls[1][2]).not.toBe(createNote.mock.calls[0][2]);
 });
 
+test.each(["create", "edit"])("a full library keeps the draft and says why on %s", async kind => {
+  await showNotes();
+  const full = { response: { status: 409, data: { code: "LIBRARY_FULL", message: "Your library is full (1,000,000 characters). Shorten or delete a note first." } } };
+  createNote.mockRejectedValueOnce(full);
+  updateUserNote.mockRejectedValueOnce(full);
+  if (kind === "create") startNote();
+  else type(body(), "A much longer draft");
+  click("Save note");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your library is full (1,000,000 characters). Shorten or delete a note first. Your draft is still here.");
+  expect(body()).toHaveTextContent(kind === "create" ? added.content : "A much longer draft");
+  expect(button("Save note")).toBeEnabled();
+});
+
 test("blank and partial drafts never reach the create API", async () => {
   await showNotes();
   click("New note");

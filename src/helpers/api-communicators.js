@@ -1,7 +1,7 @@
 import { api } from "./api-client";
 
-export const userLogin = async (username, password, accountId) => {
-  const res = await api.post("/user/login", { username, password, ...(accountId ? { accountId } : {}) });
+export const userLogin = async (username, password, accountId, turnstileToken) => {
+  const res = await api.post("/user/login", { username, password, ...(accountId ? { accountId } : {}), ...(turnstileToken ? { turnstileToken } : {}) });
   if (res.status !== 200) {
     throw new Error("Could Not Log In");
   }
@@ -9,8 +9,8 @@ export const userLogin = async (username, password, accountId) => {
   return data;
 };
 
-export const userSignUp = async (name, username, password) => {
-  const res = await api.post("/user/register", { name, username, password });
+export const userSignUp = async (name, username, password, turnstileToken) => {
+  const res = await api.post("/user/register", { name, username, password, ...(turnstileToken ? { turnstileToken } : {}) });
   if (res.status !== 201) {
     throw new Error("Unable to Register User");
   }

@@ -77,6 +77,12 @@ function limitMessage(error) {
   return "Too many requests. Wait " + wait + ", then try again.";
 }
 
+// The server's own sentence says how big the library may be.
+function fullMessage(error) {
+  if (error?.response?.data?.code !== "LIBRARY_FULL") return "";
+  return error.response.data.message || "Your library is full. Shorten or delete a note first.";
+}
+
 function App() {
   const auth = useAuth();
   return <NotesWorkspace key={JSON.stringify([auth?.isLoggedIn, auth?.sessionVersion, auth?.username])} auth={auth} />;
@@ -291,6 +297,7 @@ function NotesWorkspace({ auth }) {
       if (session.current !== requestSession) return "";
       const status = failure?.response?.status;
       if (status === 401) return "Your session expired. Copy your words before logging in again.";
+      if (fullMessage(failure)) return fullMessage(failure) + " Your words are still here.";
       if (status === 409) return "Couldn’t add the note. Check whether your library has reached 200 notes.";
       return limitMessage(failure) || "Couldn’t confirm the save. Your words are still here. Try again.";
     }
@@ -344,6 +351,7 @@ function NotesWorkspace({ auth }) {
         if (code === "CREATE_RETRY_EXPIRED") message = "This save is too old to retry. Check your notes before making another copy.";
         else if (status === 401) message = "Your session expired. Copy your draft before logging in again.";
         else if (status === 429) message = "Too many saves. Wait before trying again.";
+        else if (!unknown && fullMessage(failure)) message = fullMessage(failure) + " Your draft is still here.";
         else if (!unknown && status === 409) message = "Couldn’t add the note. Check whether your library has reached 200 notes.";
         setEditorError(message);
       } else if (code === "NOTE_CONFLICT" || status === 404) {
@@ -351,7 +359,9 @@ function NotesWorkspace({ auth }) {
         setComparison(null);
         setEditorError("Your draft is still here. This note changed or was deleted. Compare the saved version before trying again.");
       } else {
-        setEditorError(limitMessage(failure) || "Couldn’t confirm the save. Your draft is still here. Try saving again.");
+        const full = fullMessage(failure);
+        setEditorError(full ? full + " Your draft is still here."
+          : limitMessage(failure) || "Couldn’t confirm the save. Your draft is still here. Try saving again.");
       }
     }
   }
@@ -516,6 +526,7 @@ function NotesWorkspace({ auth }) {
               if (menu) menu.open = false;
               setView("margin");
             }}>Margin and privacy</button>}
+            <button type="button" disabled={busy} onClick={() => navigate("/privacy")}>Privacy</button>
             <button type="button" disabled={busy} onClick={event => {
               const menu = event.currentTarget.closest("details");
               if (menu) {

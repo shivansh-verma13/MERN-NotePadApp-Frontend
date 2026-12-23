@@ -5,8 +5,19 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./BrightNotebook.css";
 import NotesFieldGuide from "./NotesFieldGuide";
+import BrowserCheck from "./BrowserCheck";
+
+const checkMessages = {
+  "turnstile-required": "Complete the browser check, then try again.",
+  "turnstile-failed": "The browser check did not pass. Try it again.",
+  "turnstile-unavailable": "The browser check is unavailable. Try again shortly.",
+  "accounts-full": "Sign-up is full right now.",
+};
 
 function accountError(error, fallback, registering = false) {
+  const status = error?.response?.data?.status;
+  // These come before the general 503 reply: no account was created.
+  if (Object.hasOwn(checkMessages, status)) return checkMessages[status];
   if ([502, 503, 504].includes(error?.response?.status)
     || (!error?.response && ["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"].includes(error?.code))) {
     return registering
@@ -30,6 +41,10 @@ export default function SignUp() {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  // Signing in asks for the browser check only after the server says so.
+  const [loginCheck, setLoginCheck] = useState(false);
+  const [checkToken, setCheckToken] = useState("");
+  const [attempts, setAttempts] = useState(0);
   const submitting = useRef(false);
   const title = useRef(null);
   const auth = useAuth();
@@ -46,11 +61,15 @@ export default function SignUp() {
     submitting.current = true;
     setPending(true);
     setErrorMessage("");
+    const check = checkToken ? [checkToken] : [];
     try {
-      if (registering) await auth.register(name, username, password);
+      if (registering) await auth.register(name, username, password, ...check);
+      else if (check.length) await auth.login(username, password, accountId.trim() || undefined, ...check);
       else if (accountId) await auth.login(username, password, accountId.trim());
       else await auth.login(username, password);
     } catch (error) {
+      const data = error?.response?.data;
+      if (!registering && (data?.turnstile === "required" || data?.status?.startsWith?.("turnstile-"))) setLoginCheck(true);
       if (registering && error?.response?.status === 409) {
         setErrorMessage("Username is unavailable. Choose another username and try again.");
       } else {
@@ -61,11 +80,15 @@ export default function SignUp() {
     } finally {
       submitting.current = false;
       setPending(false);
+      // A token works once, whatever the reply was.
+      setCheckToken("");
+      setAttempts(count => count + 1);
     }
   }
 
   function switchMode() {
     setErrorMessage("");
+    setLoginCheck(false);
     setParams(registering ? { mode: "login" } : {}, { replace: true });
     title.current?.focus();
   }
@@ -103,6 +126,8 @@ export default function SignUp() {
               <label htmlFor="notes-login-account-id">Account ID (optional)</label>
               <input id="notes-login-account-id" value={accountId} onChange={event => setAccountId(event.target.value)} maxLength={24} pattern="[a-f0-9]{24}" />
             </div></details>}
+            {(registering || loginCheck) && <BrowserCheck key={registering ? "sign-up" : "sign-in"}
+              action={registering ? "sign-up" : "sign-in"} attempts={attempts} onToken={setCheckToken} />}
             {errorMessage && <p className="bright-auth-error" role="alert">{errorMessage}</p>}
             <button className="bright-primary" type="submit" disabled={pending}>
               {pending ? registering ? "Creating account…" : "Logging in…" : action}
@@ -114,6 +139,7 @@ export default function SignUp() {
           </p>
           {!registering && <button className="bright-forgot" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
           </>}
+          <p className="bright-auth-privacy"><Link to="/privacy">Privacy</Link></p>
         </div>
       </main>
     </div>

@@ -80,9 +80,10 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  const login = async (username, password, accountId) => {
+  const login = async (username, password, accountId, turnstileToken) => {
     const attempt = ++generation.current;
-    const data = await (accountId ? userLogin(username, password, accountId) : userLogin(username, password));
+    const extra = turnstileToken ? [accountId, turnstileToken] : accountId ? [accountId] : [];
+    const data = await userLogin(username, password, ...extra);
     finishAuth(attempt);
     setUsername(data.name);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
@@ -90,9 +91,9 @@ export const AuthProvider = ({ children }) => {
     setStatus("authenticated");
   };
 
-  const register = async (name, username, password) => {
+  const register = async (name, username, password, turnstileToken) => {
     const attempt = ++generation.current;
-    const data = await userSignUp(name, username, password);
+    const data = await userSignUp(name, username, password, ...(turnstileToken ? [turnstileToken] : []));
     finishAuth(attempt);
     setUsername(data.userName);
     setEmailRecoveryEnabled(data.emailRecoveryEnabled === true);
