@@ -359,6 +359,10 @@ function NotesWorkspace({ auth }) {
     <div ref={workspace} className={"bright-screen bright-workspace" + (view === "research" ? " bright-workspace--find" : mobileEditor ? " bright-workspace--editing" : "")}>
       <aside className="bright-sidebar">
         <div className="bright-brand"><AssignmentOutlinedIcon aria-hidden="true" />Note.</div>
+        {view === "notes" && notesStatus === "ready" && <button type="button" className="bright-primary bright-new" disabled={busy} onClick={() => switchDraft(() => {
+          selectDraft(blankNote);
+          focus("title");
+        })}>New note</button>}
         <nav aria-label="Workspace">
           <button type="button" aria-current={view === "notes" ? "page" : undefined} onClick={openNotesView}>
             <AssignmentOutlinedIcon aria-hidden="true" />All notes
@@ -409,10 +413,6 @@ function NotesWorkspace({ auth }) {
                 searchInput.current?.focus();
               }}><CloseIcon aria-hidden="true" /></button>}
             </div>
-            <button type="button" className="bright-primary bright-new" disabled={busy} onClick={() => switchDraft(() => {
-              selectDraft(blankNote);
-              focus("title");
-            })}>New note</button>
             {spotlight.invitation && !spotlight.open && <GuidedSpotlightInvitation onStart={spotlight.start} onSkip={spotlight.dismiss} />}
             <p className="bright-visually-hidden" role="status" aria-label="Notes shown">{visibleNotes.length} of {listItems.length} notes shown</p>
             {!draft && saved && <p className="bright-library-message" role="status">Note saved.</p>}
@@ -424,7 +424,7 @@ function NotesWorkspace({ auth }) {
                     aria-describedby={"bright-list-preview-" + note._id} aria-current={draft?.noteId === note._id ? "true" : undefined}
                     disabled={busy} onClick={() => openNote(note)}>
                     <strong id={"bright-list-title-" + note._id}>{note.title}</strong>
-                    <span id={"bright-list-preview-" + note._id}>{note.content.slice(0, 200).split(/\r?\n/).map(line => line.trim()).filter(Boolean).join(", ")}</span>
+                    <span id={"bright-list-preview-" + note._id}>{note.content.slice(0, 200).split(/\r?\n/).map(line => line.trim()).filter(Boolean).reduce((text, line) => text ? text + (/[.,;:!?]$/.test(text) ? " " : ", ") + line : line, "")}</span>
                   </button>
                 </li>)}
             </ul>

@@ -112,7 +112,7 @@ export default function SignUp() {
             {registering ? "Already have an account?" : "New here?"}{" "}
             <button type="button" disabled={pending} onClick={switchMode}>{registering ? "Log in" : "Create account"}</button>
           </p>
-          {!registering && <button className="bright-primary notes-recovery-back" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
+          {!registering && <button className="bright-forgot" type="button" disabled={pending} onClick={() => { setPassword(""); setErrorMessage(""); setParams({ mode: "reset" }); }}>Forgot password?</button>}
           </>}
         </div>
       </main>

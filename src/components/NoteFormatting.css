@@ -5,7 +5,6 @@
   padding: .25rem var(--bright-panel-space);
   border-block-end: 1px solid var(--bright-line);
   color: var(--bright-muted);
-  background: var(--bright-white);
 }
 
 .bright-format-bar button {

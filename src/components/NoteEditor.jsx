@@ -1,5 +1,7 @@
+import { useEffect, useRef } from "react";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import SearchIcon from "@mui/icons-material/Search";
 import PdfSources from "./PdfSources";
 import { LoadingIndicator } from "./NotesLoading";
@@ -12,6 +14,27 @@ export default function NoteEditor({
   titleRef, bodyRef, onBack, onSave, onDelete, onTrace, active, recheckSession,
 }) {
   const isNew = !draft.noteId;
+  const menu = useRef(null);
+  useEffect(() => {
+    const closeOutside = event => {
+      if (menu.current && !menu.current.contains(event.target)) menu.current.open = false;
+    };
+    const closeOnEscape = event => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      menu.current.open = false;
+      menu.current.querySelector("summary").focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+  const closeMenu = () => {
+    menu.current.open = false;
+    menu.current.querySelector("summary").focus();
+  };
   const change = event => {
     const { name, value } = event.target;
     setDraft(previous => ({ ...previous, [name]: value }));
@@ -31,6 +54,7 @@ export default function NoteEditor({
         </button>
       </div>
     </div>
+    <div className="bright-sheet">
     <div className="bright-title-row">
       {isNew ? <>
         <label className="bright-visually-hidden" htmlFor="bright-note-title">Title</label>
@@ -42,9 +66,17 @@ export default function NoteEditor({
           aria-label={"Find related passages from " + draft.title} title="Find related passages" onClick={onTrace}>
           <SearchIcon aria-hidden="true" />
         </button>}
-        <button className="bright-secondary bright-delete" type="button" disabled={busy} onClick={onDelete}>
-          <DeleteOutlineIcon aria-hidden="true" /><span>Delete note</span>
-        </button>
+        <details className="bright-note-menu" key={draft.noteId} ref={menu}>
+          <summary aria-label="More note actions" title="More note actions"><MoreHorizIcon aria-hidden="true" /></summary>
+          <div>
+            <button className="bright-secondary bright-delete" type="button" disabled={busy} onClick={() => {
+              closeMenu();
+              onDelete();
+            }}>
+              <DeleteOutlineIcon aria-hidden="true" /><span>Delete note</span>
+            </button>
+          </div>
+        </details>
       </div>}
     </div>
     {error && <p className="bright-editor-feedback bright-error" role="alert">{error}</p>}
@@ -79,5 +111,6 @@ export default function NoteEditor({
     <FormattedNoteBody key={"body-" + (draft.noteId ?? "new")} bodyRef={bodyRef} content={draft.content} formatting={draft.formatting}
       locked={Boolean(busy || conflict || createUncertain)} describedBy={createUncertain ? "bright-retry-help" : undefined}
       onChange={body => setDraft(previous => ({ ...previous, ...body }))} />
+    </div>
   </form>;
 }
