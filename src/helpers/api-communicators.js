@@ -107,8 +107,8 @@ export const setMarginFeature = async (feature, on, version) => (await api.patch
 export const askMargin = async (body, signal) => (await api.post("/ai/ask", body, { signal, timeout: MARGIN_TIMEOUT })).data;
 export const getMarginVoice = async signal => (await api.get("/ai/voice", { signal, timeout: MARGIN_TIMEOUT })).data;
 export const setMarginVoice = async (on, version) => (await api.patch("/ai/voice", { on, version }, { timeout: MARGIN_TIMEOUT })).data;
-// A clip that is slow to come is not worth waiting for; the browser's voice takes over.
-export const speakMargin = async (body, signal) => (await api.post("/ai/voice/speak", body, { signal, responseType: "blob", timeout: 10000 })).data;
+// Longer than the server waits, so its answer arrives. Past this the browser's voice takes over.
+export const speakMargin = async (body, signal) => (await api.post("/ai/voice/speak", body, { signal, responseType: "blob", timeout: 25000 })).data;
 export const tidyWords = async (text, signal) => (await api.post("/ai/tidy", { text }, { signal, timeout: MARGIN_TIMEOUT })).data;
 export const transcribeAudio = async (piece, signal) =>
   (await api.post("/ai/dictate", piece, { signal, timeout: MARGIN_TIMEOUT, headers: { "Content-Type": "audio/wav" } })).data;

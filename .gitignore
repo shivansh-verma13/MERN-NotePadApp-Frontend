@@ -8,6 +8,11 @@
 # testing
 /coverage
 
+# end-to-end tests
+/test-results
+/playwright-report
+/e2e/.generated
+
 # production
 /build
 

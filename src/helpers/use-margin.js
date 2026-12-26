@@ -6,6 +6,8 @@ import { localVoice, recogniser, startLevelMeter, worksOnDevice } from "./speech
 import { createTurnListener } from "./turn-listener";
 
 const FEATURES = ["ask", "photo", "tidy"];
+// Parts of a reply asked for at once. The server allows one more, for a reply just stopped.
+const AHEAD = 2;
 const readVoice = data => data?.available === true && typeof data.on === "boolean" ? data : null;
 const readSettings = data => data?.available === true && FEATURES.every(name => data.features?.[name]) ? data : null;
 
@@ -219,15 +221,31 @@ export function useVoice(hosted) {
     });
   }, [finish]);
 
+  // Asks for the parts of a reply as early as it can, in order, so there is no gap between them.
+  const fill = useCallback(turn => {
+    for (const part of turn.queue) {
+      if (turn.fetching >= AHEAD || turn.failed || current.current !== turn || clips.current.usedUp()) return;
+      if (turn.clips.has(part)) continue;
+      const clip = clips.current.get(part);
+      turn.clips.set(part, clip);
+      turn.fetching++;
+      clip.then(() => {
+        turn.fetching--;
+        fill(turn);
+      }, () => {
+        // The browser will take over when this part is reached, so ask for no more.
+        turn.failed = true;
+      });
+    }
+  }, []);
+
   const play = useCallback(async turn => {
     turn.playing = true;
     while (turn.queue.length) {
-      const [part, next] = turn.queue;
+      const [part] = turn.queue;
       try {
-        const clip = clips.current.get(part);
-        // Fetch the following one while this one plays.
-        if (next) clips.current.get(next).catch(() => {});
-        const audio = await clip;
+        fill(turn);
+        const audio = await (turn.clips.get(part) ?? clips.current.get(part));
         if (current.current !== turn) return;
         await player.current.play(audio, turn.controller.signal);
         if (current.current !== turn) return;
@@ -240,7 +258,7 @@ export function useVoice(hosted) {
     }
     turn.playing = false;
     finish(turn);
-  }, [finish, sayLocally]);
+  }, [fill, finish, sayLocally]);
 
   /** `after` lets what is already being said finish first. */
   const speak = useCallback((id, parts, { after = false } = {}) => {
@@ -249,15 +267,16 @@ export function useVoice(hosted) {
     let turn = after ? current.current : null;
     if (!turn) {
       halt();
-      turn = { controller: new AbortController(), queue: [], local: !useHosted, playing: false };
+      turn = { controller: new AbortController(), queue: [], local: !useHosted, playing: false, clips: new Map(), fetching: 0, failed: false };
       current.current = turn;
       if (useHosted) player.current.unlock();
     }
     setSpeaking(id);
     if (turn.local) return sayLocally(turn, parts);
     turn.queue.push(...parts);
-    if (!turn.playing) play(turn);
-  }, [hosted, halt, play, sayLocally]);
+    if (turn.playing) fill(turn);
+    else play(turn);
+  }, [hosted, halt, fill, play, sayLocally]);
 
   return { available: hosted || Boolean(local), speaking, speak, stop, unlock, prepare };
 }

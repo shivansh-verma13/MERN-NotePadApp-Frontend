@@ -12,6 +12,12 @@ export default [
     rules: js.configs.recommended.rules,
   },
   {
+    // Test code here also holds functions that run inside the page.
+    files: ["e2e/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: js.configs.recommended.rules,
+  },
+  {
     files: ["src/**/*.{js,jsx}"],
     languageOptions: {
       ecmaVersion: "latest",

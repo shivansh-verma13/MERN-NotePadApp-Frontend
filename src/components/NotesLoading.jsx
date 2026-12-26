@@ -5,12 +5,12 @@ export function LoadingIndicator() {
   return <span className="notes-loading-indicator" aria-hidden="true" />;
 }
 
-export function SessionLoadingScreen() {
+export function SessionLoadingScreen({ waking = false }) {
   return <main className="bright-screen notes-session-loading">
     <div className="notes-session-loading-mark">
       <div className="bright-brand" aria-hidden="true"><AssignmentOutlinedIcon />Note.</div>
       <span className="notes-session-loading-rule" aria-hidden="true" />
-      <p className="notes-loading-status" role="status"><LoadingIndicator />Checking your session…</p>
+      <p className="notes-loading-status" role="status"><LoadingIndicator />{waking ? "Waking things up... this can take up to a minute." : "Checking your session…"}</p>
     </div>
   </main>;
 }

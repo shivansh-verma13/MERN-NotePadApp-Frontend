@@ -367,3 +367,53 @@ test("words that keep coming after a finished verdict are waited for", async () 
   expect(askMargin).toHaveBeenCalledTimes(1);
   expect(askMargin.mock.calls[0][0].question).toBe("where did I park");
 });
+
+const many = ["One part.", "Two part.", "Three part.", "Four part."];
+const longAnswer = { ...answered, speech: many.map((text, index) => ({ text, ticket: "ticket-" + index })) };
+const asked = () => speakMargin.mock.calls.map(([body]) => body.phrase ?? body.text);
+
+test("the parts of a reply are asked for early, two at a time, and played in order", async () => {
+  askMargin.mockResolvedValue(longAnswer);
+  const waiting = new Map();
+  speakMargin.mockImplementation(body => new Promise(resolve => waiting.set(body.phrase ?? body.text, () => resolve(clip(body)))));
+  await openAsk();
+  await typeQuestion();
+  await listen();
+  expect(asked()).toEqual(["lead-1", "One part."]);
+  // A later part arriving first is not played first.
+  await act(async () => waiting.get("One part.")());
+  expect(asked()).toEqual(["lead-1", "One part.", "Two part."]);
+  await act(async () => waiting.get("Two part.")());
+  expect(heard).toEqual([]);
+  await act(async () => waiting.get("lead-1")());
+  // Everything is on its way before the first clip has finished.
+  expect(asked()).toContain("Four part.");
+  await act(async () => waiting.get("Three part.")());
+  await act(async () => waiting.get("Four part.")());
+  for (let i = 0; i < 5; i++) await endClip();
+  expect(heard).toEqual(["lead-1", ...many]);
+  expect(speakMargin).toHaveBeenCalledTimes(5);
+});
+
+const busy = () => {
+  const data = new Blob(["{}"]);
+  data.text = async () => JSON.stringify({ status: "busy" });
+  return Promise.reject({ response: { status: 429, data } });
+};
+
+test.each([
+  ["once is waited out", 1, ["lead-1", fact]],
+  ["twice leaves it to the browser", 2, ["lead-1", "browser: " + fact, "browser: " + closing]],
+])("a busy refusal %s", async (_name, refusals, expected) => {
+  let left = refusals;
+  speakMargin.mockImplementation(body => body.text === fact && left-- > 0 ? busy() : clip(body));
+  await openAsk();
+  await typeQuestion();
+  vi.useFakeTimers();
+  try {
+    await listen();
+    await endClip();
+    await act(async () => vi.advanceTimersByTimeAsync(2500));
+  } finally { vi.useRealTimers(); }
+  expect(heard).toEqual(expected);
+});
