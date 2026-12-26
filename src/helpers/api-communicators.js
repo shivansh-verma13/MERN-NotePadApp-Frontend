@@ -107,8 +107,16 @@ export const setMarginFeature = async (feature, on, version) => (await api.patch
 export const askMargin = async (body, signal) => (await api.post("/ai/ask", body, { signal, timeout: MARGIN_TIMEOUT })).data;
 export const getMarginVoice = async signal => (await api.get("/ai/voice", { signal, timeout: MARGIN_TIMEOUT })).data;
 export const setMarginVoice = async (on, version) => (await api.patch("/ai/voice", { on, version }, { timeout: MARGIN_TIMEOUT })).data;
-// Longer than the server waits, so its answer arrives. Past this the browser's voice takes over.
-export const speakMargin = async (body, signal) => (await api.post("/ai/voice/speak", body, { signal, responseType: "blob", timeout: 25000 })).data;
+/** Resolves as soon as the reply begins, so its sound can be played while it arrives. */
+export async function speakMargin(body, signal) {
+  const response = await fetch(api.defaults.baseURL + "/ai/voice/speak", {
+    method: "POST", credentials: "include", signal, body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "X-Notes-Request": "1" },
+  });
+  if (response.ok) return response;
+  const data = await response.json().catch(() => null);
+  throw Object.assign(new Error("Unable to Speak"), { response: { status: response.status, data } });
+}
 export const tidyWords = async (text, signal) => (await api.post("/ai/tidy", { text }, { signal, timeout: MARGIN_TIMEOUT })).data;
 export const transcribeAudio = async (piece, signal) =>
   (await api.post("/ai/dictate", piece, { signal, timeout: MARGIN_TIMEOUT, headers: { "Content-Type": "audio/wav" } })).data;

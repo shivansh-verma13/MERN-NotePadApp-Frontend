@@ -143,6 +143,20 @@ test("proxy passes spoken audio through byte for byte", async () => {
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), sound);
 });
 
+test("proxy passes sound on while the rest is still being made", async () => {
+  let maker;
+  const body = new ReadableStream({ start(controller) { maker = controller; } });
+  const proxy = createProxy({ secret: randomBytes(32).toString("hex"),
+    fetchImpl: async () => new Response(body, { headers: { "Content-Type": "audio/mpeg" } }) });
+  maker.enqueue(Uint8Array.of(1));
+  const response = await proxy(new Request("https://notes.example.test/notepad/ai/voice/speak", { method: "POST", body: "{}" }), { ip: "192.0.2.1" });
+  const reader = response.body.getReader();
+  assert.deepEqual((await reader.read()).value, Uint8Array.of(1));
+  maker.enqueue(Uint8Array.of(2));
+  maker.close();
+  assert.deepEqual((await reader.read()).value, Uint8Array.of(2));
+});
+
 test("spoken pieces pass through byte for byte, only as WAV and only up to thirty seconds", async () => {
   const sent = [];
   const proxy = createProxy({ secret: randomBytes(32).toString("hex"), fetchImpl: async (url, { body }) => {

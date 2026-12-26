@@ -13,7 +13,7 @@ export default function Privacy() {
         <li>If you set them up, what is needed to recover your account: a scrambled copy of your recovery code, or your recovery email address. Recovery emails go out through an email delivery service.</li>
         <li>Your Margin choices and when you made them, and a daily count of how much you used it.</li>
         <li>Short-lived records that stop repeated guessing, double saves and reuse of a signed-out session.</li>
-        <li>In this browser: a cookie that keeps you signed in for up to seven days, and a few settings, such as whether you have seen the tutorial.</li>
+        <li>In this browser: a cookie that keeps you signed in for up to seven days, a few settings, such as whether you have seen the tutorial, and, if you use Margin’s voice, the sound of a few fixed lines it says to everyone.</li>
         <li>If you send a message from the Contact us page: the message and any reply details you add. They are read by the person who runs Notes and deleted after 90 days, or sooner.</li>
       </ul>
       <p>The app and its database run on services provided by other companies.</p>

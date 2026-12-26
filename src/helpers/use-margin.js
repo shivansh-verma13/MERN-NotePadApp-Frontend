@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getMarginSettings, getMarginVoice, setMarginFeature, setMarginVoice } from "./api-communicators";
 import { createClipPlayer, createClips } from "./hosted-voice";
 import { marginFailure } from "./margin";
+import { secondsOf } from "./spoken";
 import { localVoice, recogniser, startLevelMeter, worksOnDevice } from "./speech";
 import { createTurnListener } from "./turn-listener";
 
 const FEATURES = ["ask", "photo", "tidy"];
-// Parts of a reply asked for at once. The server allows one more, for a reply just stopped.
-const AHEAD = 2;
 const readVoice = data => data?.available === true && typeof data.on === "boolean" ? data : null;
 const readSettings = data => data?.available === true && FEATURES.every(name => data.features?.[name]) ? data : null;
 
@@ -139,13 +138,15 @@ export function usePreference(key) {
  * Says an answer aloud: in the hosted voice when `hosted`, otherwise, and whenever
  * that fails, in the browser's own. One thing is said at a time.
  */
-export function useVoice(hosted) {
+export function useVoice(hosted, phrasesVersion) {
   const [local, setLocal] = useState(localVoice);
   const [speaking, setSpeaking] = useState(null);
   const current = useRef(null);
   const clips = useRef(null);
+  const version = useRef(phrasesVersion);
   const player = useRef(null);
-  clips.current ??= createClips();
+  version.current = phrasesVersion;
+  clips.current ??= createClips(() => version.current);
   player.current ??= createClipPlayer();
 
   useEffect(() => {
@@ -195,7 +196,7 @@ export function useVoice(hosted) {
 
   /** Fetches fixed lines ahead of time, so the first one starts at once. */
   const prepare = useCallback(parts => {
-    if (hosted) parts.forEach(part => clips.current.get(part).catch(() => {}));
+    if (hosted) clips.current.prepare(parts);
   }, [hosted]);
 
   const finish = useCallback(turn => {
@@ -206,8 +207,8 @@ export function useVoice(hosted) {
 
   const sayLocally = useCallback((turn, parts) => {
     const chosen = localVoice();
-    if (!chosen) return finish(turn);
-    turn.local = true;
+    if (!chosen) return void finish(turn);
+    turn.local = turn.sounding = true;
     parts.forEach((part, index) => {
       const utterance = new window.SpeechSynthesisUtterance(part.text);
       utterance.voice = chosen;
@@ -221,22 +222,22 @@ export function useVoice(hosted) {
     });
   }, [finish]);
 
-  // Asks for the parts of a reply as early as it can, in order, so there is no gap between them.
+  // Asks for the parts of a reply in order, each once the one before it has all come. Two at once
+  // slow each other down, and the one being heard would break off in the middle of a word.
   const fill = useCallback(turn => {
-    for (const part of turn.queue) {
-      if (turn.fetching >= AHEAD || turn.failed || current.current !== turn || clips.current.usedUp()) return;
-      if (turn.clips.has(part)) continue;
-      const clip = clips.current.get(part);
-      turn.clips.set(part, clip);
-      turn.fetching++;
-      clip.then(() => {
-        turn.fetching--;
-        fill(turn);
-      }, () => {
-        // The browser will take over when this part is reached, so ask for no more.
-        turn.failed = true;
-      });
-    }
+    if (turn.asking || turn.failed || current.current !== turn || clips.current.usedUp()) return;
+    const part = turn.queue.find(item => !turn.clips.has(item));
+    if (!part) return;
+    const sound = clips.current.get(part);
+    turn.clips.set(part, sound);
+    turn.asking = true;
+    sound.whole.then(() => {
+      turn.asking = false;
+      fill(turn);
+    }, () => {
+      // The browser will take over when this part is reached, so ask for no more.
+      turn.failed = true;
+    });
   }, []);
 
   const play = useCallback(async turn => {
@@ -245,14 +246,19 @@ export function useVoice(hosted) {
       const [part] = turn.queue;
       try {
         fill(turn);
-        const audio = await (turn.clips.get(part) ?? clips.current.get(part));
+        const sound = turn.clips.get(part) ?? clips.current.get(part);
+        await sound.begun;
         if (current.current !== turn) return;
-        await player.current.play(audio, turn.controller.signal);
+        await player.current.play(sound, {
+          signal: turn.controller.signal, seconds: secondsOf(part), onStart: () => { turn.sounding = true; },
+        });
         if (current.current !== turn) return;
         turn.queue.shift();
-      } catch {
+      } catch (error) {
+        if (current.current !== turn) return;
+        if (error?.name !== "NotAllowedError") clips.current.forget(part);
         // The rest of this reply is read by the browser, so two voices never talk at once.
-        if (current.current === turn) sayLocally(turn, turn.queue.splice(0));
+        sayLocally(turn, turn.queue.splice(0));
         return;
       }
     }
@@ -260,22 +266,25 @@ export function useVoice(hosted) {
     finish(turn);
   }, [fill, finish, sayLocally]);
 
-  /** `after` lets what is already being said finish first. */
+  /** `after` lets what is already being said finish first. Returns the turn: `sounding` is true once it has been heard. */
   const speak = useCallback((id, parts, { after = false } = {}) => {
     const useHosted = hosted && !clips.current.usedUp();
-    if ((!useHosted && !localVoice()) || !parts.length) return;
+    if ((!useHosted && !localVoice()) || !parts.length) return null;
     let turn = after ? current.current : null;
     if (!turn) {
       halt();
-      turn = { controller: new AbortController(), queue: [], local: !useHosted, playing: false, clips: new Map(), fetching: 0, failed: false };
+      turn = { controller: new AbortController(), queue: [], local: !useHosted, playing: false, sounding: false, clips: new Map(), asking: false, failed: false };
       current.current = turn;
       if (useHosted) player.current.unlock();
     }
     setSpeaking(id);
-    if (turn.local) return sayLocally(turn, parts);
-    turn.queue.push(...parts);
-    if (turn.playing) fill(turn);
-    else play(turn);
+    if (turn.local) sayLocally(turn, parts);
+    else {
+      turn.queue.push(...parts);
+      if (turn.playing) fill(turn);
+      else play(turn);
+    }
+    return turn;
   }, [hosted, halt, fill, play, sayLocally]);
 
   return { available: hosted || Boolean(local), speaking, speak, stop, unlock, prepare };
@@ -292,11 +301,18 @@ const silence = "I didn’t hear anything. Try again, a little closer to the mic
 // This long with no new words means the person has finished, when nothing better can tell.
 export const QUIET_MS = 1800;
 // How long to wait out a pause that was judged to be mid-sentence, so it never listens for ever.
-export const CAP_MS = 5000;
+export const CAP_MS = 3000;
 // New words after that judgement: the person may still be talking, too softly to be noticed.
 export const LATE_MS = 800;
 // Judged finished: a moment for the last words to arrive.
 const SETTLE_MS = 150;
+// How long to wait for a browser that does not report the end of listening. A question already
+// heard in full needs little.
+const END_MS = 2000;
+const END_HEARD_MS = 800;
+// Browsers send the same words again with capitals and full stops. That is not more talking.
+const sameWords = (a, b) => a === b || bare(a) === bare(b);
+const bare = text => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 /** Listens until told to stop, or, given `onQuiet`, until the person goes quiet. The words stay in the page. */
 export function useDictation(orb, { onQuiet } = {}) {
@@ -386,10 +402,12 @@ export function useDictation(orb, { onQuiet } = {}) {
         mine.silent = 0;
         mine.final = final;
         const before = mine.live;
+        const wordsBefore = mine.words();
         mine.live = (final + interim).replace(/\s+/g, " ").trim();
-        if (mine.finished === true && before && mine.live !== before) mine.more = true;
+        const more = !sameWords(mine.words(), wordsBefore);
+        if (mine.finished === true && before && more) mine.more = true;
         setText(mine.words());
-        wait();
+        if (more) wait();
         level(0.7);
         clearTimeout(mine.bump);
         mine.bump = setTimeout(() => level(0), 250);
@@ -433,7 +451,7 @@ export function useDictation(orb, { onQuiet } = {}) {
     return new Promise(resolve => {
       mine.resolve = resolve;
       // Some browsers never report the end; do not leave the person waiting.
-      mine.fallback = setTimeout(() => end(mine), 2000);
+      mine.fallback = setTimeout(() => end(mine), quiet.current && mine.words() ? END_HEARD_MS : END_MS);
       if (mine.recognition) mine.recognition.stop();
       else end(mine);
     });

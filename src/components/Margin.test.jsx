@@ -217,7 +217,7 @@ test("asking out loud listens, looks, then answers aloud with the source", async
   await act(async () => click("Done"));
   expect(await screen.findByText("Margin is answering")).toBeVisible();
   expect(askMargin).toHaveBeenCalledWith({ question: "how long is the lock-in" }, expect.any(AbortSignal));
-  expect(spoken.map(item => item.text)).toEqual([expect.stringMatching(/^(Sure|Okay)/), "Okay, so... right, here it is.", "The lock-in is 11 months.", "Yeah, that's from your note, Flat visit."]);
+  expect(spoken.map(item => item.text)).toEqual([expect.stringMatching(/^(Sure|Okay)/), "The lock-in is 11 months.", "Yeah, that's from your note, Flat visit."]);
   expect(screen.getByText(/From “Flat visit”/)).toBeVisible();
   click("Stop voice");
   expect(screen.queryByRole("button", { name: "Stop voice" })).toBeNull();
