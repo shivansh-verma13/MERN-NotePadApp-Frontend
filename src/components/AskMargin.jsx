@@ -15,22 +15,27 @@ function readReply(data) {
   return null;
 }
 
-const OFFERED_KEY = "notes-voice-offered";
+const DECLINED_KEY = "notes-voice-declined";
 
-/** The hosted voice is offered once on a device, after there is an answer to speak. */
+/**
+ * The hosted voice is offered after an answer until the person says no thanks.
+ * `open` brings the offer back for as long as the voice is off.
+ */
 function useVoiceOffer(margin, hasAnswer) {
-  const [seen] = useState(() => {
-    try { return window.localStorage.getItem(OFFERED_KEY) === "yes"; } catch { return true; }
+  const [declined, setDeclined] = useState(() => {
+    try { return window.localStorage.getItem(DECLINED_KEY) === "yes"; } catch { return true; }
   });
-  const [closed, setClosed] = useState(false);
-  const show = !seen && !closed && hasAnswer && margin.voice?.available === true && !margin.voice.on;
+  const [asked, setAsked] = useState(false);
+  const off = margin.voice?.available === true && !margin.voice.on;
+  const show = off && (asked || (hasAnswer && !declined));
 
-  useEffect(() => {
-    if (!show) return;
-    try { window.localStorage.setItem(OFFERED_KEY, "yes"); } catch { /* offered again next visit */ }
-  }, [show]);
+  function onClose() {
+    setAsked(false);
+    setDeclined(true);
+    try { window.localStorage.setItem(DECLINED_KEY, "yes"); } catch { /* offered again next visit */ }
+  }
 
-  return show ? { margin, onClose: () => setClosed(true) } : null;
+  return { offer: show ? { margin, onClose } : null, open: off && !show ? () => setAsked(true) : undefined };
 }
 
 // The chat lives only in this component, so logging out clears it.
@@ -42,7 +47,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   const request = useMarginRequest();
   const hosted = Boolean(margin.voice?.available && margin.voice.on);
   const voice = useVoice(hosted);
-  const offer = useVoiceOffer(margin, entries.some(entry => entry.status === "answered"));
+  const { offer, open: useMarginVoiceNow } = useVoiceOffer(margin, entries.some(entry => entry.status === "answered"));
   const log = useRef(null);
   const input = useRef(null);
   const speakButton = useRef(null);
@@ -126,12 +131,12 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   </div>;
 
   if (talking && active) return <AskOutLoud send={send} cancel={cancel} voice={voice} readAloud={readAloud}
-    offer={offer} hosted={hosted} notes={notes} usedUp={usedUp} usedUpReason={limit?.reason} resetsAt={limit?.resetsAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
+    offer={offer} onUseVoice={useMarginVoiceNow} hosted={hosted} notes={notes} usedUp={usedUp} usedUpReason={limit?.reason} resetsAt={limit?.resetsAt ?? margin.resetsAt} onOpen={onOpenSource} onSearch={onSearch} onClose={closeVoice} />;
 
   return <div className="margin-page margin-page--chat">
     <header>
       <h1>Ask Margin</h1>
-      <p className="margin-muted">Searches all {notes.length} {notes.length === 1 ? "note" : "notes"} · {usedUp ? "no questions" : left + (left === 1 ? " question" : " questions")} left today</p>
+      <p className="margin-muted">Searches all {notes.length} {notes.length === 1 ? "note" : "notes"} · {usedUp ? "no questions" : left + (left === 1 ? " question" : " questions")} left today{useMarginVoiceNow && <> · <button type="button" className="margin-link" onClick={useMarginVoiceNow}>Use Margin’s voice</button></>}</p>
     </header>
     <div className="margin-chat" role="log" aria-label="Conversation" ref={log}>
       {!entries.length && <p className="margin-muted">Ask anything you’ve written down. Every answer shows the lines it came from. This chat is cleared when you log out.</p>}

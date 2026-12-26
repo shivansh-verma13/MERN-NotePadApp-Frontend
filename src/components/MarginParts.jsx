@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import MicIcon from "@mui/icons-material/Mic";
 import { LoadingIndicator } from "./NotesLoading";
 import { marginFailure } from "../helpers/margin";
@@ -6,6 +6,7 @@ import { marginFailure } from "../helpers/margin";
 export const consentText = {
   ask: "Margin answers from your own notes. To do that, your question and the few lines that match it, with their note titles, are sent securely to be processed. Your other notes are not sent.",
   tidy: "To tidy what you say, the words you spoke are sent securely to be processed. Your notes are not sent.",
+  dictate: "To write your words more accurately, the recording of your voice is sent securely to be turned into text. Notes doesn’t keep the recording.",
   photo: "To read your writing, the photo is sent securely to be processed. Notes doesn’t keep the photo.",
 };
 
@@ -59,6 +60,8 @@ export const voiceDetail = "The words of an answer, which come from your notes, 
 export function VoiceOffer({ margin, onClose }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const card = useRef(null);
+  useEffect(() => { card.current?.scrollIntoView?.({ block: "nearest" }); }, []);
 
   async function accept() {
     setSaving(true);
@@ -72,7 +75,7 @@ export function VoiceOffer({ margin, onClose }) {
     }
   }
 
-  return <section className="margin-card" aria-label="Margin’s voice">
+  return <section ref={card} className="margin-card" aria-label="Margin’s voice">
     <h2>Want a more human voice?</h2>
     <p>{voiceDetail}</p>
     {error && <p className="bright-error" role="alert">{error}</p>}

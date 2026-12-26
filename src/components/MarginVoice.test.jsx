@@ -8,6 +8,11 @@ import {
 } from "../helpers/api-communicators";
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
+// The on-device judge of whether a question is finished; silent unless a test speaks for it.
+const turn = vi.hoisted(() => ({ release: null, close: null, heard: null }));
+vi.mock("../helpers/turn-listener", () => ({
+  createTurnListener: () => ({ listen: heard => { turn.heard = heard; return turn.release; }, close: turn.close }),
+}));
 vi.mock("../helpers/api-communicators", () => ({
   getAllUserNotes: vi.fn(), getResearchCapability: vi.fn(), createNote: vi.fn(), deleteUserNote: vi.fn(), updateUserNote: vi.fn(),
   getMarginSettings: vi.fn(), setMarginFeature: vi.fn(), askMargin: vi.fn(), tidyWords: vi.fn(), readNotePhoto: vi.fn(),
@@ -63,6 +68,9 @@ class Recognition {
 beforeEach(() => {
   heard = [];
   labels = new Map();
+  turn.release = vi.fn();
+  turn.close = vi.fn();
+  turn.heard = null;
   blocked = false;
   let urls = 0;
   URL.createObjectURL = blob => {
@@ -246,4 +254,116 @@ test("a server without the hosted voice leaves everything as it was", async () =
   expect(screen.queryByRole("region", { name: "Margin’s voice" })).toBeNull();
   fireEvent.click(screen.getByText("Margin and privacy", { selector: "button" }));
   expect(screen.queryByRole("switch", { name: "Margin’s voice" })).toBeNull();
+});
+
+test("going quiet sends the question without pressing anything, once", async () => {
+  await openAsk();
+  click("Speak your question");
+  await act(async () => {});
+  vi.useFakeTimers();
+  try {
+    Recognition.last.say("how long is");
+    await act(async () => vi.advanceTimersByTime(1000));
+    Recognition.last.say("how long is the lock-in");
+    await act(async () => vi.advanceTimersByTime(1000));
+    // Still talking a moment ago, so nothing is sent yet.
+    expect(askMargin).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(5000));
+  } finally { vi.useRealTimers(); }
+  expect(askMargin).toHaveBeenCalledTimes(1);
+  expect(askMargin.mock.calls[0][0].question).toBe("how long is the lock-in");
+});
+
+test("after No thanks, Margin's voice can still be turned on from the screen", async () => {
+  getMarginVoice.mockResolvedValue(voiceSettings(false));
+  setMarginVoice.mockImplementation(async on => voiceSettings(on));
+  await openAsk();
+  await typeQuestion();
+  click("No thanks");
+  expect(screen.queryByRole("region", { name: "Margin’s voice" })).toBeNull();
+  click("Use Margin’s voice");
+  await act(async () => within(screen.getByRole("region", { name: "Margin’s voice" }))
+    .getByRole("button", { name: "Use Margin’s voice" }).click());
+  expect(setMarginVoice).toHaveBeenCalledWith(true, 1);
+  expect(screen.queryByRole("button", { name: "Use Margin’s voice" })).toBeNull();
+});
+
+async function listening(run) {
+  await openAsk();
+  click("Speak your question");
+  await act(async () => {});
+  vi.useFakeTimers();
+  try {
+    await run(ms => act(async () => vi.advanceTimersByTime(ms)));
+  } finally { vi.useRealTimers(); }
+}
+const verdict = finished => act(async () => turn.heard.onVerdict(finished));
+
+test("a finished question is answered without waiting for the timer, and the microphone is released", async () => {
+  await listening(async wait => {
+    Recognition.last.say("how long is the lock-in");
+    await verdict(true);
+    await wait(200);
+  });
+  expect(askMargin).toHaveBeenCalledTimes(1);
+  expect(turn.release).toHaveBeenCalled();
+});
+
+test("a question judged unfinished is waited for, and the next pause is judged again", async () => {
+  await listening(async wait => {
+    Recognition.last.say("what time is my train to");
+    await verdict(false);
+    // Words that arrive late do not shorten the wait.
+    Recognition.last.say("what time is my train to");
+    await wait(4000);
+    expect(askMargin).not.toHaveBeenCalled();
+    await act(async () => turn.heard.onSpeech());
+    Recognition.last.say("what time is my train to Delhi");
+    await verdict(true);
+    await wait(200);
+  });
+  expect(askMargin.mock.calls.map(call => call[0].question)).toEqual(["what time is my train to Delhi"]);
+});
+
+test("a pause judged unfinished does not keep listening for ever", async () => {
+  await listening(async wait => {
+    Recognition.last.say("remind me about");
+    await verdict(false);
+    await wait(5100);
+  });
+  expect(askMargin).toHaveBeenCalledTimes(1);
+});
+
+test("a finished verdict waits for the words to arrive", async () => {
+  await listening(async wait => {
+    await verdict(true);
+    await wait(10000);
+    expect(askMargin).not.toHaveBeenCalled();
+    Recognition.last.say("where did I park");
+    await wait(200);
+  });
+  expect(askMargin).toHaveBeenCalledTimes(1);
+});
+
+test("leaving voice Ask ends the model's worker", async () => {
+  await openAsk();
+  click("Speak your question");
+  await act(async () => {});
+  await act(async () => click("Cancel"));
+  expect(turn.release).toHaveBeenCalled();
+  expect(turn.close).toHaveBeenCalled();
+});
+
+test("words that keep coming after a finished verdict are waited for", async () => {
+  await listening(async wait => {
+    Recognition.last.say("where did I");
+    await verdict(true);
+    await wait(50);
+    Recognition.last.say("where did I park");
+    await wait(500);
+    expect(askMargin).not.toHaveBeenCalled();
+    await wait(500);
+  });
+  expect(askMargin).toHaveBeenCalledTimes(1);
+  expect(askMargin.mock.calls[0][0].question).toBe("where did I park");
 });

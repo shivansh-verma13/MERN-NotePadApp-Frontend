@@ -3,6 +3,7 @@ import { getMarginSettings, getMarginVoice, setMarginFeature, setMarginVoice } f
 import { createClipPlayer, createClips } from "./hosted-voice";
 import { marginFailure } from "./margin";
 import { localVoice, recogniser, startLevelMeter, worksOnDevice } from "./speech";
+import { createTurnListener } from "./turn-listener";
 
 const FEATURES = ["ask", "photo", "tidy"];
 const readVoice = data => data?.available === true && typeof data.on === "boolean" ? data : null;
@@ -269,8 +270,17 @@ const problems = {
 };
 const silence = "I didn’t hear anything. Try again, a little closer to the microphone.";
 
-/** Listens until told to stop. The words stay in the page. */
-export function useDictation(orb) {
+// This long with no new words means the person has finished, when nothing better can tell.
+export const QUIET_MS = 1800;
+// How long to wait out a pause that was judged to be mid-sentence, so it never listens for ever.
+export const CAP_MS = 5000;
+// New words after that judgement: the person may still be talking, too softly to be noticed.
+export const LATE_MS = 800;
+// Judged finished: a moment for the last words to arrive.
+const SETTLE_MS = 150;
+
+/** Listens until told to stop, or, given `onQuiet`, until the person goes quiet. The words stay in the page. */
+export function useDictation(orb, { onQuiet } = {}) {
   const [listening, setListening] = useState(false);
   const [text, setText] = useState("");
   const [seconds, setSeconds] = useState(0);
@@ -278,6 +288,9 @@ export function useDictation(orb) {
   const [ended, setEnded] = useState(false);
   const session = useRef(null);
   const heard = useRef("");
+  const quiet = useRef(onQuiet);
+  quiet.current = onQuiet;
+  const turns = useRef(null);
   const level = useCallback(value => orb.current?.style.setProperty("--level", value.toFixed(3)), [orb]);
 
   const end = useCallback((mine, message = "") => {
@@ -286,7 +299,9 @@ export function useDictation(orb) {
     clearInterval(mine.clock);
     clearTimeout(mine.fallback);
     clearTimeout(mine.bump);
+    clearTimeout(mine.quiet);
     mine.stopMeter?.();
+    mine.stopTurns?.();
     setListening(false);
     if (message) setError(message);
     // Set when the browser ended it, not the person.
@@ -305,6 +320,7 @@ export function useDictation(orb) {
   }, [end]);
 
   useEffect(() => cancel, [cancel]);
+  useEffect(() => () => turns.current?.close(), []);
 
   const start = useCallback(() => {
     const Recognition = recogniser();
@@ -318,6 +334,20 @@ export function useDictation(orb) {
     setEnded(false);
     heard.current = "";
     setListening(true);
+
+    // `finished` is the latest judgement of the pause the person is in; null when there is none.
+    function wait() {
+      clearTimeout(mine.quiet);
+      if (!quiet.current || mine.stopped || !mine.words()) return;
+      const after = mine.finished === true ? (mine.more ? LATE_MS : SETTLE_MS) : mine.finished === false ? CAP_MS : QUIET_MS;
+      mine.quiet = setTimeout(() => quiet.current?.(), after);
+    }
+    const judged = finished => {
+      if (session.current !== mine) return;
+      mine.finished = finished;
+      mine.more = false;
+      wait();
+    };
 
     function open(local) {
       if (session.current !== mine) return;
@@ -336,8 +366,11 @@ export function useDictation(orb) {
         }
         mine.silent = 0;
         mine.final = final;
+        const before = mine.live;
         mine.live = (final + interim).replace(/\s+/g, " ").trim();
+        if (mine.finished === true && before && mine.live !== before) mine.more = true;
         setText(mine.words());
+        wait();
         level(0.7);
         clearTimeout(mine.bump);
         mine.bump = setTimeout(() => level(0), 250);
@@ -361,6 +394,11 @@ export function useDictation(orb) {
 
     mine.clock = setInterval(() => setSeconds(value => value + 1), 1000);
     mine.stopMeter = startLevelMeter(level);
+    // Only a question ends by itself, so only then is the model loaded.
+    if (quiet.current) {
+      turns.current ??= createTurnListener();
+      mine.stopTurns = turns.current.listen({ onVerdict: judged, onSpeech: () => judged(null) });
+    }
     if (typeof Recognition.available === "function") worksOnDevice(Recognition, lang).then(open);
     else open(false);
   }, [end, level]);
@@ -372,6 +410,7 @@ export function useDictation(orb) {
     if (!mine) return Promise.resolve(heard.current);
     mine.wanted = false;
     mine.stopped = true;
+    clearTimeout(mine.quiet);
     return new Promise(resolve => {
       mine.resolve = resolve;
       // Some browsers never report the end; do not leave the person waiting.

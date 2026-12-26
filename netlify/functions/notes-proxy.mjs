@@ -5,6 +5,8 @@ const API = "https://notepadapp.onrender.com";
 const MAX_BODY = 128 * 1024;
 const MAX_NOTE_WRITE_BODY = 256 * 1024;
 const MAX_PHOTO_BODY = 600 * 1024;
+// Thirty seconds of 16 kHz one-channel WAV and its header.
+const MAX_AUDIO_BODY = 30 * 32000 + 44;
 // Margin replies take longer than note calls, and may follow a server wake-up.
 const TIMEOUT = 20000;
 const MARGIN_TIMEOUT = 50000;
@@ -30,8 +32,13 @@ export function createProxy({ secret, fetchImpl = fetch, now = Date.now } = {}) 
     if (photo && request.headers.get("Content-Type")?.trim().toLowerCase() !== "image/jpeg") {
       return jsonError("Send a JPEG photo.", 415);
     }
+    const speech = request.method === "POST" && incoming.pathname === "/notepad/ai/dictate";
+    if (speech && request.headers.get("Content-Type")?.trim().toLowerCase() !== "audio/wav") {
+      return jsonError("Send a WAV recording.", 415);
+    }
     let maxBody = noteWrite ? MAX_NOTE_WRITE_BODY : MAX_BODY;
     if (photo) maxBody = MAX_PHOTO_BODY;
+    if (speech) maxBody = MAX_AUDIO_BODY;
     let body;
     if (request.body) {
       try {

@@ -45,7 +45,7 @@ try {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "microphone=(self), camera=()",
   }, "page headers: CSP is enforced and no opener policy (VideoMeet export needs window.opener)");
-  for (const directive of ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com",
+  for (const directive of ["default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
     "frame-src 'self' https://challenges.cloudflare.com", "connect-src 'self'", "media-src 'self' blob:", "base-uri 'self'", "form-action 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
     assert.ok(policy.split("; ").includes(directive), `CSP declares ${directive}`);
   }
@@ -112,7 +112,9 @@ try {
     assert.equal(response.status, 200);
     assert.equal(await response.text(), html, "preview deep routes serve the built SPA");
   }
-  for (const name of await readdir("public")) {
+  const publicFiles = (await readdir("public", { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+    .map(entry => `${entry.parentPath}/${entry.name}`.replaceAll("\\", "/").slice("public/".length));
+  for (const name of publicFiles) {
     const response = await fetch(`${builtURL}/${name}`);
     assert.equal(response.status, 200, `public asset ${name} exists`);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(`public/${name}`));

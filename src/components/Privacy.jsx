@@ -22,6 +22,7 @@ export default function Privacy() {
       <p>Margin features are off until you turn them on. When one is on, this is sent to an outside processing service:</p>
       <ul>
         <li><strong>Ask my notebook:</strong> your question, and your previous one for a follow-up, with the lines from your notes that match and the titles of those notes.</li>
+        <li><strong>Better dictation:</strong> the recording of your voice while you speak a note. Notes does not save it. It keeps a count of how much you used it.</li>
         <li><strong>Tidy what you say:</strong> the words you spoke, as text.</li>
         <li><strong>Read photos of handwriting:</strong> the photo. It is made smaller first, which also leaves out its location and camera details. Notes does not save the photo.</li>
         <li><strong>Margin’s voice</strong> (a separate switch, off until you turn it on): the words of an answer, which come from your notes, and the titles of those notes, to be turned into speech by an outside voice service. It is told not to use them to improve its models. Notes keeps a count of the characters spoken, not the words or the sound.</li>
@@ -31,6 +32,8 @@ export default function Privacy() {
 
       <h2>Speaking to Notes</h2>
       <p>Your browser turns speech into text, and may use an online service to do it. This happens even before Margin tidies anything. If you would rather it did not, type instead.</p>
+      <p>When you ask a question out loud, Notes may also listen to the last few seconds of sound to tell whether you have finished. This happens on your device. That sound is not sent or saved.</p>
+      <p>With Better dictation on, Notes also records you, only while you speak a note, and sends the recording to be written out as described above. On phones, the recording is all that is used. If it can’t be written out, your browser’s words are used where there are any.</p>
       <p>Answers read aloud use a voice on your device. If you turn on Natural voice, the answer’s text is sent to your browser’s online voice service to be read out. If you turn on Margin’s voice, it is sent to the outside voice service described above, and your browser’s voice is used whenever that one can’t be.</p>
 
       <h2>The browser check</h2>
