@@ -470,7 +470,7 @@ function NotesWorkspace({ auth }) {
   }, [auth?.isLoggedIn, loadAttempt]);
 
   if (auth?.status === "error") return <main className="bright-screen bright-page-message"><p role="alert">Unable to check your session.</p><button type="button" className="bright-primary" onClick={auth.refreshAuth}>Retry session check</button></main>;
-  if (!auth?.isLoggedIn) return <SessionLoadingScreen />;
+  if (!auth?.isLoggedIn) return <SessionLoadingScreen waking={auth?.waking} />;
 
   const busy = Boolean(mutation) || logoutStatus === "pending";
   const canResearch = researchEnabled && notesStatus === "ready";

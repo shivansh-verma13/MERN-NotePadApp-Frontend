@@ -47,7 +47,7 @@ test("anonymous deep links replace the protected history entry with auth", async
 });
 
 test("session service failure stays on notes and retry restores the same route", async () => {
-  checkAuth.mockRejectedValueOnce({ response: { status: 503 } })
+  checkAuth.mockRejectedValueOnce({ response: { status: 500 } })
     .mockResolvedValueOnce({ name: "Synthetic Owner" });
   open("/notes");
   expect(await screen.findByRole("alert")).toHaveTextContent("Unable to check your session");

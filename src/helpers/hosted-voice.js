@@ -1,6 +1,14 @@
 import { speakMargin } from "./api-communicators";
+import { pause } from "./busy";
 
-const KEPT = 24;
+// Room for a long answer in short parts, and the fixed lines.
+const KEPT = 48;
+// How long to wait before asking again when earlier parts are still being made.
+export const BUSY_MS = 2000;
+
+const refusal = async error => error?.response?.status === 429
+  ? error.response.data?.text?.().then(JSON.parse).catch(() => null)
+  : null;
 
 /** Clips of the hosted voice, kept in memory so hearing one again costs nothing. */
 export function createClips() {
@@ -9,24 +17,31 @@ export function createClips() {
   let controller = new AbortController();
   let usedUpUntil = 0;
 
-  async function fetchClip(key, part, signal) {
-    try {
-      const body = part.phrase ? { phrase: part.phrase } : { text: part.text, ticket: part.ticket };
-      if (!part.phrase && !part.ticket) throw new Error("Nothing proves these words may be spoken.");
-      const audio = await speakMargin(body, signal);
-      if (!audio?.size) throw new Error("No sound came back.");
-      signal.throwIfAborted();
-      kept.set(key, audio);
-      if (kept.size > KEPT) kept.delete(kept.keys().next().value);
-      return audio;
-    } catch (error) {
-      // Once the allowance is gone, stop asking until it comes back.
-      if (error?.response?.status === 429) {
-        const data = await error.response.data?.text?.().then(JSON.parse).catch(() => null);
+  async function ask(body, signal) {
+    for (let left = 1; ; left--) {
+      try {
+        return await speakMargin(body, signal);
+      } catch (error) {
+        const data = await refusal(error);
+        // Once the allowance is gone, stop asking until it comes back.
         if (data?.status === "used-up") usedUpUntil = Date.parse(data.resetsAt) || 0;
+        // A busy refusal costs nothing, and there will be room in a moment.
+        if (data?.status !== "busy" || !left) throw error;
+        await pause(BUSY_MS);
+        signal.throwIfAborted();
       }
-      throw error;
     }
+  }
+
+  async function fetchClip(key, part, signal) {
+    const body = part.phrase ? { phrase: part.phrase } : { text: part.text, ticket: part.ticket };
+    if (!part.phrase && !part.ticket) throw new Error("Nothing proves these words may be spoken.");
+    const audio = await ask(body, signal);
+    if (!audio?.size) throw new Error("No sound came back.");
+    signal.throwIfAborted();
+    kept.set(key, audio);
+    if (kept.size > KEPT) kept.delete(kept.keys().next().value);
+    return audio;
   }
 
   function cancel() {
