@@ -46,7 +46,7 @@ export default function AskMargin({ margin, notes, active, readAloud, onOpenSour
   const [limit, setLimit] = useState(null);
   const request = useMarginRequest();
   const hosted = Boolean(margin.voice?.available && margin.voice.on);
-  const voice = useVoice(hosted);
+  const voice = useVoice(hosted, margin.voice?.phrases);
   const { offer, open: useMarginVoiceNow } = useVoiceOffer(margin, entries.some(entry => entry.status === "answered"));
   const log = useRef(null);
   const input = useRef(null);

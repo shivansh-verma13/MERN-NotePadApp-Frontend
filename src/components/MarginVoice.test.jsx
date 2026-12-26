@@ -53,7 +53,8 @@ class FakeAudio {
     return Promise.resolve();
   }
 }
-const clip = async body => Object.assign(new Blob(["sound"]), { label: body.phrase ?? body.text });
+// A reply without a stream, as in a browser that cannot read one.
+const clip = async body => ({ blob: async () => Object.assign(new Blob(["sound"]), { label: body.phrase ?? body.text }) });
 const endClip = () => act(async () => audio.onended?.());
 
 class Recognition {
@@ -133,12 +134,23 @@ test("out loud, it speaks while looking, then the answer, one clip at a time", a
   await act(async () => reply(answered));
   // The answer waits for the first line to finish.
   expect(heard).toHaveLength(1);
-  for (let i = 0; i < 3; i++) await endClip();
-  expect(heard.slice(1)).toEqual(["lead-1", fact, closing]);
+  for (let i = 0; i < 2; i++) await endClip();
+  // One line while looking is enough: next come the facts.
+  expect(heard.slice(1)).toEqual([fact, closing]);
   expect(speakMargin).toHaveBeenCalledWith({ text: fact, ticket: "ticket-fact" }, expect.any(AbortSignal));
   expect(screen.getByRole("button", { name: "Stop voice" })).toBeVisible();
   await endClip();
   expect(screen.queryByRole("button", { name: "Stop voice" })).toBeNull();
+});
+
+test("the question does not wait for the line said while looking, and an answer that comes first drops it", async () => {
+  speakMargin.mockImplementation(body => body.phrase ? new Promise(() => {}) : clip(body));
+  await openAsk();
+  await askAloud();
+  expect(askMargin).toHaveBeenCalledTimes(1);
+  expect(heard).toEqual([fact]);
+  await endClip();
+  expect(heard).toEqual([fact, closing]);
 });
 
 test("hearing an answer again fetches nothing new", async () => {
@@ -163,8 +175,7 @@ test("when a clip fails, the browser's voice says the rest with the same words",
 });
 
 test("once the allowance is used up, the next reply goes straight to the browser", async () => {
-  const data = new Blob(["{}"]);
-  data.text = async () => JSON.stringify({ status: "used-up", resetsAt: new Date(Date.now() + 60000).toISOString() });
+  const data = { status: "used-up", resetsAt: new Date(Date.now() + 60000).toISOString() };
   speakMargin.mockRejectedValue({ response: { status: 429, data } });
   await openAsk();
   await typeQuestion();
@@ -205,7 +216,8 @@ test.each([
   audio.pause.mockClear();
   await act(async () => end(view));
   expect(signals.length).toBeGreaterThan(1);
-  expect(signals.every(signal => signal.aborted)).toBe(true);
+  // The first line had already arrived.
+  expect(signals.at(-1).aborted).toBe(true);
   expect(audio.pause).toHaveBeenCalled();
   expect(heard).toEqual(["lead-1"]);
 });
@@ -315,7 +327,7 @@ test("a question judged unfinished is waited for, and the next pause is judged a
     await verdict(false);
     // Words that arrive late do not shorten the wait.
     Recognition.last.say("what time is my train to");
-    await wait(4000);
+    await wait(2500);
     expect(askMargin).not.toHaveBeenCalled();
     await act(async () => turn.heard.onSpeech());
     Recognition.last.say("what time is my train to Delhi");
@@ -329,7 +341,7 @@ test("a pause judged unfinished does not keep listening for ever", async () => {
   await listening(async wait => {
     Recognition.last.say("remind me about");
     await verdict(false);
-    await wait(5100);
+    await wait(3100);
   });
   expect(askMargin).toHaveBeenCalledTimes(1);
 });
@@ -368,38 +380,43 @@ test("words that keep coming after a finished verdict are waited for", async () 
   expect(askMargin.mock.calls[0][0].question).toBe("where did I park");
 });
 
+test("the same words sent again with a full stop do not start the wait over", async () => {
+  await listening(async wait => {
+    Recognition.last.say("where did I park");
+    await wait(1500);
+    Recognition.last.say("Where did I park?");
+    await wait(400);
+  });
+  expect(askMargin.mock.calls.map(call => call[0].question)).toEqual(["Where did I park?"]);
+});
+
 const many = ["One part.", "Two part.", "Three part.", "Four part."];
 const longAnswer = { ...answered, speech: many.map((text, index) => ({ text, ticket: "ticket-" + index })) };
 const asked = () => speakMargin.mock.calls.map(([body]) => body.phrase ?? body.text);
 
-test("the parts of a reply are asked for early, two at a time, and played in order", async () => {
+test("the parts of a reply are asked for early, one after another, and played in order", async () => {
   askMargin.mockResolvedValue(longAnswer);
   const waiting = new Map();
   speakMargin.mockImplementation(body => new Promise(resolve => waiting.set(body.phrase ?? body.text, () => resolve(clip(body)))));
   await openAsk();
   await typeQuestion();
   await listen();
-  expect(asked()).toEqual(["lead-1", "One part."]);
-  // A later part arriving first is not played first.
-  await act(async () => waiting.get("One part.")());
-  expect(asked()).toEqual(["lead-1", "One part.", "Two part."]);
-  await act(async () => waiting.get("Two part.")());
-  expect(heard).toEqual([]);
+  // The first one has the voice to itself, so it starts as soon as it can.
+  expect(asked()).toEqual(["lead-1"]);
   await act(async () => waiting.get("lead-1")());
-  // Everything is on its way before the first clip has finished.
-  expect(asked()).toContain("Four part.");
-  await act(async () => waiting.get("Three part.")());
-  await act(async () => waiting.get("Four part.")());
+  expect(heard).toEqual(["lead-1"]);
+  // Everything else is fetched before the first clip has finished.
+  for (const text of many) {
+    expect(asked().at(-1)).toBe(text);
+    await act(async () => waiting.get(text)());
+  }
+  expect(heard).toEqual(["lead-1"]);
   for (let i = 0; i < 5; i++) await endClip();
   expect(heard).toEqual(["lead-1", ...many]);
   expect(speakMargin).toHaveBeenCalledTimes(5);
 });
 
-const busy = () => {
-  const data = new Blob(["{}"]);
-  data.text = async () => JSON.stringify({ status: "busy" });
-  return Promise.reject({ response: { status: 429, data } });
-};
+const busy = () => Promise.reject({ response: { status: 429, data: { status: "busy" } } });
 
 test.each([
   ["once is waited out", 1, ["lead-1", fact]],

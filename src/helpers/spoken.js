@@ -20,6 +20,13 @@ const phrase = (kind, turn) => {
   return { phrase: `${kind}-${index + 1}`, text: phrases[kind][index] };
 };
 
+/** The lines that may be needed out loud: what to say while looking, then when nothing is found. */
+export const linesOutLoud = () => ["searching", "not-found"].flatMap(kind => phrases[kind].map((_, index) => phrase(kind, index)));
+
+// About how fast the voice talks. Used only to guess how long a part will be.
+const CHARS_PER_SECOND = 14;
+export const secondsOf = part => part.text.length / CHARS_PER_SECOND;
+
 let searches = 0;
 /** A different line each time, so the wait never sounds the same twice running. */
 export const searchingPart = () => phrase("searching", searches++);
@@ -62,10 +69,10 @@ function answerParts(entry) {
   return [...entry.sentences.map(sentence => forSpeech(sentence.text)), spokenCloser(entry)].filter(Boolean).map(text => ({ text }));
 }
 
-/** What to say for one reply: each part is a fixed line or words from the answer. */
-export function spokenParts(entry) {
+/** What to say for one reply: each part is a fixed line or words from the answer. `lead` opens it with one of the lines. */
+export function spokenParts(entry, { lead = true } = {}) {
   const turn = Math.max(0, (entry.id ?? 1) - 1);
   if (entry.status === "not-found") return [phrase("not-found", turn)];
   if (entry.status !== "answered") return [];
-  return [phrase("lead", turn), ...answerParts(entry)];
+  return [...(lead ? [phrase("lead", turn)] : []), ...answerParts(entry)];
 }

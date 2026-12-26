@@ -8,7 +8,7 @@ const backendRepo = "NotepadAppBackend";
 const backendUrl = "https://notepadapp.onrender.com";
 const siteUrl = "https://nottepaddapp.netlify.app";
 // Bump this to the merged backend commit whenever the frontend requires a newer API.
-const requiredBackend = "16c6cbf4c39636fefe5ac800de099073948cc5ef";
+const requiredBackend = "3c2a1321ad4722ac4edd53a86cb7c76c05b1fe56";
 const isSha = value => typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 
 async function get(url) {

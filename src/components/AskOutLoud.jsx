@@ -3,7 +3,7 @@ import { Nearby, UsedUp } from "./MarginAnswer";
 import { clock, Orb, Searching, VoiceOffer } from "./MarginParts";
 import { useDictation } from "../helpers/use-margin";
 import { betterVoiceAvailable, setNaturalVoice } from "../helpers/speech";
-import { closer, opener, searchingPart, spokenParts } from "../helpers/spoken";
+import { closer, linesOutLoud, opener, searchingPart, spokenParts } from "../helpers/spoken";
 
 /** Ask by voice: listening, looking, then an answer on screen and aloud. */
 export default function AskOutLoud({ send, cancel, voice, readAloud, offer, hosted, notes, usedUp, usedUpReason, resetsAt, onOpen, onSearch, onClose, onUseVoice }) {
@@ -21,6 +21,10 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
 
   useEffect(() => { if (readAloud) prepare([waiting]); }, [readAloud, prepare, waiting]);
 
+  // The other fixed lines are fetched once the answer has been said, never while it is being made.
+  const quiet = stage === "answering" && voice.speaking === null;
+  useEffect(() => { if (readAloud && quiet) prepare(linesOutLoud()); }, [readAloud, prepare, quiet]);
+
   useEffect(() => {
     heading.current?.focus();
     start();
@@ -31,7 +35,7 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
     };
   }, [start, stopListening]);
 
-  async function done() {
+  async function finishListening() {
     const mine = ++turn.current;
     voice.unlock();
     const heard = (await dictation.stop()).slice(0, 500);
@@ -40,7 +44,7 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
     setQuestion(heard);
     setStage("looking");
     // Say something while the answer is fetched, so the wait is not silent.
-    if (readAloud) voice.speak("searching", [waiting]);
+    const filler = readAloud ? voice.speak("searching", [waiting]) : null;
     const reply = await send(heard);
     if (turn.current !== mine) return;
     if (!reply) return onClose();
@@ -48,10 +52,11 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
     setStage("answering");
     if (!readAloud) return;
     if (reply.status === "error") voice.stop();
-    else voice.speak(reply.id, spokenParts(reply), { after: true });
+    // Straight to the facts. A line that has not been heard by now is dropped, not waited for.
+    else voice.speak(reply.id, spokenParts(reply, { lead: false }), { after: Boolean(filler?.sounding) });
   }
 
-  finishing.current = done;
+  finishing.current = finishListening;
 
   function again() {
     turn.current += 1;
@@ -100,7 +105,7 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
         </div>}
       </div>
       <div className="margin-voice-actions">
-        {stage === "listening" && !failed && <button type="button" className="bright-primary" onClick={done}>Done</button>}
+        {stage === "listening" && !failed && <button type="button" className="bright-primary" onClick={finishListening}>Done</button>}
         {(failed || stage === "unheard") && <button type="button" className="bright-primary" onClick={again}>Try again</button>}
         {stage === "answering" && !usedUp && <button type="button" className="bright-primary" onClick={again}>Ask another</button>}
         {speaking && <button type="button" className="bright-secondary margin-outline" onClick={voice.stop}>Stop voice</button>}

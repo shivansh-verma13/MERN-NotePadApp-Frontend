@@ -1,4 +1,5 @@
 import { expect, test as base } from "@playwright/test";
+import { startSlowSound } from "./slow-sound.mjs";
 import { toneWav } from "./wav.mjs";
 
 export { expect };
@@ -28,7 +29,8 @@ function world() {
     features: { ask: feature(true), tidy: feature(true), photo: feature(true) },
     voiceOn: true,
     answer: ANSWER,
-    // How each speak request is answered: how long it takes and with what status.
+    // How each speak request is answered: how long it takes and with what status, or with
+    // `slowly`, an MP3 of so many `seconds` that sends a quarter of a second `every` so many ms.
     speak: () => ({ delay: 0, status: 200 }),
     calls: [],
     spoken: [],
@@ -69,16 +71,19 @@ async function answer(state, route) {
   }
   if (path === "/loose-ends/done") return json({ done: [] });
   if (path === "/ai/settings") return json({ available: true, features: state.features, resetsAt: new Date(Date.now() + 3600000).toISOString() });
-  if (path === "/ai/voice") return json({ available: true, on: state.voiceOn, version: 1 });
+  if (path === "/ai/voice") return json({ available: true, on: state.voiceOn, version: 1, phrases: "test-lines" });
   if (path === "/ai/ask") {
     state.question = body().question;
+    state.askedAt = Date.now();
+    if (state.askTakes) await new Promise(resolve => setTimeout(resolve, state.askTakes));
     return json(state.answer);
   }
   if (path === "/ai/voice/speak") {
     const asked = body();
     const said = asked.phrase ?? asked.text;
     state.spoken.push(said);
-    const { delay, status } = state.speak(asked);
+    const { delay, status, slowly } = state.speak(asked);
+    if (slowly) return route.continue({ url: state.slowSound.address(said, slowly) });
     if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     if (status !== 200) return json({ status: "unavailable" }, status);
     return route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav() });
@@ -98,10 +103,16 @@ async function answer(state, route) {
 function fakes() {
   window.__said = [];
   window.__played = 0;
+  // When each clip was first heard, and when the last word was.
+  window.__heard = [];
+  window.__wordsAt = 0;
   window.__words = "how long is the lock-in";
   class Recognition {
     start() {
-      this.timer = setTimeout(() => this.onresult?.({ results: [Object.assign([{ transcript: window.__words }], { isFinal: true })] }), 600);
+      this.timer = setTimeout(() => {
+        window.__wordsAt = Date.now();
+        this.onresult?.({ results: [Object.assign([{ transcript: window.__words }], { isFinal: true })] });
+      }, 600);
     }
     stop() {
       clearTimeout(this.timer);
@@ -128,6 +139,11 @@ function fakes() {
     if (!watched.has(this)) {
       watched.add(this);
       // The tenth of a second of silence that unlocks a phone is not counted.
+      let heard;
+      this.addEventListener("playing", () => {
+        if (this.duration > 0.15 && heard !== this.src) window.__heard.push(Date.now());
+        heard = this.src;
+      });
       this.addEventListener("ended", () => { if (this.duration > 0.15) window.__played += 1; });
     }
     return play.call(this);
@@ -139,12 +155,14 @@ export const test = base.extend({
   api: [async ({ context }, use) => {
     const state = world();
     const problems = [];
+    state.slowSound = await startSlowSound();
     // Nothing leaves this machine.
     await context.route(url => url.hostname !== "127.0.0.1" && !["blob:", "data:"].includes(url.protocol), route => route.abort());
     await context.route(url => url.hostname === "127.0.0.1" && url.pathname.startsWith("/notepad/"), route => answer(state, route));
     await context.addInitScript(fakes);
     context.on("weberror", error => problems.push(error.error().message));
     await use(state);
+    await state.slowSound.close();
     expect(problems, "errors thrown by the page").toEqual([]);
     expect(state.unknown, "requests the test did not expect").toEqual([]);
   }, { auto: true }],

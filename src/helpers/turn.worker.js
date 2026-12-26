@@ -4,7 +4,8 @@ import { FRAMES, MEL_BANDS, turnFeatures } from "./turn-features";
 
 ort.env.wasm.numThreads = 1;
 
-const loading = fetch("/turn/smart-turn-v3.2-cpu.onnx").then(async response => {
+// Large, so it gives way to the question and the voice.
+const loading = fetch("/turn/smart-turn-v3.2-cpu.onnx", { priority: "low" }).then(async response => {
   if (!response.ok) throw new Error("The model could not be fetched");
   return ort.InferenceSession.create(new Uint8Array(await response.arrayBuffer()), { executionProviders: ["wasm"] });
 });
