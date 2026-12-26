@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       "process.env.PUBLIC_URL": JSON.stringify(""),
     },
     build: { outDir: "build" },
+    // The end-of-turn worker finds its WebAssembly relative to itself, which needs a module worker.
+    worker: { format: "es" },
     server: { host: "127.0.0.1", port: 3000, strictPort: true },
     preview: { host: "127.0.0.1", port: 3000, strictPort: true },
   };

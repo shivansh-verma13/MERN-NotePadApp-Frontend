@@ -57,6 +57,9 @@
 .margin-voice-orb { grid-row: 2; }
 .margin-voice-words { grid-row: 3; min-width: 0; max-width: 100%; }
 .margin-voice-actions { grid-row: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding-top: .75rem; }
+/* An answer can be long, so it flows from the middle instead of pushing the microphone and words off screen. */
+.margin-voice--answer { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.margin-voice--answer .margin-orb { width: 5rem; height: 5rem; margin: .75rem; }
 .margin-state { margin: .25rem 0; font-weight: 700; }
 .margin-said { max-width: 38ch; margin: .6rem auto; }
 .margin-said--big { font-size: 1.4rem; }

@@ -110,5 +110,7 @@ export const setMarginVoice = async (on, version) => (await api.patch("/ai/voice
 // A clip that is slow to come is not worth waiting for; the browser's voice takes over.
 export const speakMargin = async (body, signal) => (await api.post("/ai/voice/speak", body, { signal, responseType: "blob", timeout: 10000 })).data;
 export const tidyWords = async (text, signal) => (await api.post("/ai/tidy", { text }, { signal, timeout: MARGIN_TIMEOUT })).data;
+export const transcribeAudio = async (piece, signal) =>
+  (await api.post("/ai/dictate", piece, { signal, timeout: MARGIN_TIMEOUT, headers: { "Content-Type": "audio/wav" } })).data;
 export const readNotePhoto = async (photo, signal) =>
   (await api.post("/ai/photo", photo, { signal, timeout: MARGIN_TIMEOUT, headers: { "Content-Type": "image/jpeg" } })).data;

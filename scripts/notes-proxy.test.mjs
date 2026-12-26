@@ -142,3 +142,20 @@ test("proxy passes spoken audio through byte for byte", async () => {
   assert.equal(response.headers.get("Content-Type"), "audio/mpeg");
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), sound);
 });
+
+test("spoken pieces pass through byte for byte, only as WAV and only up to thirty seconds", async () => {
+  const sent = [];
+  const proxy = createProxy({ secret: randomBytes(32).toString("hex"), fetchImpl: async (url, { body }) => {
+    sent.push(body);
+    return new Response(null, { status: 204 });
+  } });
+  const post = (type, size, path = "ai/dictate") => proxy(new Request("https://notes.example.test/notepad/" + path, {
+    method: "POST", body: new Uint8Array(size).fill(0x80), headers: { "Content-Type": type },
+  }), { ip: "192.0.2.1" });
+  assert.equal((await post("audio/wav", 960044)).status, 204);
+  assert.deepEqual([sent[0].length, sent[0][960043]], [960044, 0x80]);
+  assert.equal((await post("audio/wav", 960045)).status, 413);
+  assert.equal((await post("audio/webm", 10)).status, 415);
+  assert.equal((await post("audio/wav", 200 * 1024, "ai/tidy")).status, 413);
+  assert.equal(sent.length, 1);
+});

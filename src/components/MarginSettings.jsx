@@ -5,6 +5,7 @@ import { hasOnlineVoice, localVoice, naturalVoiceOn, setNaturalVoice } from "../
 
 const sent = [
   ["ask", "Ask my notebook", "Your question and the matching lines are sent securely when you ask."],
+  ["dictate", "Better dictation", "The recording of your voice is sent securely to be written out. Notes doesn’t keep it."],
   ["tidy", "Tidy what you say", "The words you spoke are sent securely to be tidied."],
   ["photo", "Read photos of handwriting", "The photo is sent securely to be read."],
 ];
@@ -25,6 +26,8 @@ export default function MarginSettings({ margin, readAloud, setReadAloud, remind
   const voice = Boolean(localVoice()) || Boolean(hosted && margin.voice.on);
   const [natural, setNatural] = useState(naturalVoiceOn);
   const { ask } = margin.features;
+  // A server may not offer every feature.
+  const offeredFeatures = sent.filter(([feature]) => margin.features[feature]);
 
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -46,7 +49,7 @@ export default function MarginSettings({ margin, readAloud, setReadAloud, remind
     <header><h1 tabIndex={-1} ref={heading}>Margin and privacy</h1></header>
     <div className="margin-paper">
       {error && <p className="bright-error" role="alert">{error}</p>}
-      {sent.map(([feature, title, detail]) => <Toggle key={feature} id={"margin-set-" + feature} title={title} detail={detail}
+      {offeredFeatures.map(([feature, title, detail]) => <Toggle key={feature} id={"margin-set-" + feature} title={title} detail={detail}
         on={margin.features[feature].on} disabled={saving} onChange={on => apply([[feature, on]])} />)}
       {hosted && <Toggle id="margin-set-voice" title="Margin’s voice" on={margin.voice.on} disabled={saving}
         onChange={on => apply([], on)} detail={"A warmer, more human voice. " + voiceDetail} />}
@@ -63,7 +66,7 @@ export default function MarginSettings({ margin, readAloud, setReadAloud, remind
         setNaturalVoice(false);
         setNatural(false);
         setRemind(false);
-        apply(sent.filter(([feature]) => margin.features[feature].on).map(([feature]) => [feature, false]),
+        apply(offeredFeatures.filter(([feature]) => margin.features[feature].on).map(([feature]) => [feature, false]),
           hosted && margin.voice.on ? false : undefined);
       }}>Turn everything off</button>
     </div>
