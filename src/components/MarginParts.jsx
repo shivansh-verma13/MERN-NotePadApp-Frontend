@@ -55,7 +55,7 @@ export function Searching() {
   return <p className="margin-searching" role="status"><LoadingIndicator />{waits[step][1]}</p>;
 }
 
-export const voiceDetail = "The words of an answer, which come from your notes, and the titles of those notes are sent securely to an outside voice service to be spoken.";
+export const voiceDetail = "The words of an answer, which come from your notes, are sent securely to an outside voice service to be spoken.";
 
 export function VoiceOffer({ margin, onClose }) {
   const [saving, setSaving] = useState(false);

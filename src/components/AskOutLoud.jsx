@@ -3,7 +3,7 @@ import { Nearby, UsedUp } from "./MarginAnswer";
 import { clock, Orb, Searching, VoiceOffer } from "./MarginParts";
 import { useDictation } from "../helpers/use-margin";
 import { betterVoiceAvailable, setNaturalVoice } from "../helpers/speech";
-import { closer, linesOutLoud, opener, searchingPart, spokenParts } from "../helpers/spoken";
+import { linesOutLoud, opener, searchingPart, spokenParts, unattributed } from "../helpers/spoken";
 
 /** Ask by voice: listening, looking, then an answer on screen and aloud. */
 export default function AskOutLoud({ send, cancel, voice, readAloud, offer, hosted, notes, usedUp, usedUpReason, resetsAt, onOpen, onSearch, onClose, onUseVoice }) {
@@ -97,9 +97,7 @@ export default function AskOutLoud({ send, cancel, voice, readAloud, offer, host
           {entry.status === "not-found" && <Nearby nearby={entry.nearby} notes={notes} onOpen={onOpen} />}
           {answered && <>
             <p>{opener(entry)}</p>
-            {entry.sentences.map((sentence, index) => <p key={index}><mark>{sentence.text}</mark></p>)}
-            <p>{closer(entry)}</p>
-            <small>From “{source.title}”: {source.quote}{entry.sources.length > 1 && ` (and ${entry.sources.length - 1} more in the chat)`}</small>
+            {entry.sentences.map((sentence, index) => <p key={index}><mark>{unattributed(sentence.text)}</mark></p>)}
           </>}
           {usedUp && entry.status === "error" && <UsedUp reason={usedUpReason} resetsAt={resetsAt} onSearch={onSearch} />}
         </div>}
