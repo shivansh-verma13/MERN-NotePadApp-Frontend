@@ -35,7 +35,7 @@ export const notFound = "Hmm, I had a good look, but I couldn’t find that in y
 
 export const opener = entry => openers[Math.max(0, (entry.id ?? 1) - 1) % openers.length];
 
-/** Where the answer came from, said after it. */
+/** Where the answer came from, shown under it in the typed chat. */
 export function closer(entry) {
   const titles = [...new Set(entry.sources.map(source => source.title.trim()).filter(Boolean))];
   if (!titles.length) return "";
@@ -52,13 +52,13 @@ const forSpeech = text => {
   return /[.!?…।]["”’)]?$/.test(clean) ? clean : clean + ".";
 };
 
-// The same closing line the server writes, for when it has not sent one.
-function spokenCloser(entry) {
-  const titles = [...new Set(entry.sources.map(source => source.title.trim()).filter(Boolean))];
-  if (!titles.length) return "";
-  if (titles.length > 2) return `Yeah, that's from ${titles.length} of your notes.`;
-  if (titles.length === 2) return forSpeech(`Yeah, that's from your notes, ${titles[0]}, and ${titles[1]}`);
-  return forSpeech(`Yeah, that's from your note, ${titles[0]}`);
+// A voice answer states the fact; it does not say which note or line it came from. The server does the same.
+const ATTRIBUTION = /^(?:i found (?:it|this|that) in your notes?[^.:]*[.:]|you (?:wrote|noted|said|mentioned)(?: down)?(?:,? that\b|:)|(?:your|the) notes? (?:says?|mentions?|shows?)\b(?!\s+no(?:thing)?\b)(?: that\b|:)?|according to (?:your|the) notes?[^,:]{0,80}[,:]|(?:in|from) your notes?[^,:]{0,80}[,:])\s*/i;
+export function unattributed(text) {
+  let rest = text.replace(/^\s*(?:[-*•]|\[[ xX]?\])\s*/, "");
+  if (!ATTRIBUTION.test(rest)) return rest;
+  while (ATTRIBUTION.test(rest) && rest.replace(ATTRIBUTION, "")) rest = rest.replace(ATTRIBUTION, "");
+  return rest[0].toUpperCase() + rest.slice(1);
 }
 
 // Fillers live only in the framing lines; the facts are read as they are.
@@ -66,7 +66,7 @@ function answerParts(entry) {
   // The server's words carry the proof the hosted voice asks for.
   if (Array.isArray(entry.speech) && entry.speech.length
       && entry.speech.every(part => typeof part?.text === "string" && typeof part.ticket === "string")) return entry.speech;
-  return [...entry.sentences.map(sentence => forSpeech(sentence.text)), spokenCloser(entry)].filter(Boolean).map(text => ({ text }));
+  return entry.sentences.map(sentence => ({ text: forSpeech(unattributed(sentence.text)) }));
 }
 
 /** What to say for one reply: each part is a fixed line or words from the answer. `lead` opens it with one of the lines. */

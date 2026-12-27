@@ -25,7 +25,7 @@ export default function Privacy() {
         <li><strong>Better dictation:</strong> the recording of your voice while you speak a note. Notes does not save it. It keeps a count of how much you used it.</li>
         <li><strong>Tidy what you say:</strong> the words you spoke, as text.</li>
         <li><strong>Read photos of handwriting:</strong> the photo. It is made smaller first, which also leaves out its location and camera details. Notes does not save the photo.</li>
-        <li><strong>Margin’s voice</strong> (a separate switch, off until you turn it on): the words of an answer, which come from your notes, and the titles of those notes, to be turned into speech by an outside voice service. It is told not to use them to improve its models. Notes keeps a count of the characters spoken, not the words or the sound.</li>
+        <li><strong>Margin’s voice</strong> (a separate switch, off until you turn it on): the words of an answer, which come from your notes, to be turned into speech by an outside voice service. It is told not to use them to improve its models. Notes keeps a count of the characters spoken, not the words or the sound.</li>
       </ul>
       <p>If you are offered a PDF summary, or ask Margin about passages you chose, your question and those passages are sent only when you press Send.</p>
       <p>A PDF you open stays on your device. Notes saves only the text you add.</p>

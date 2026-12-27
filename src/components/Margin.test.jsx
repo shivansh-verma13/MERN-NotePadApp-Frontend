@@ -164,7 +164,7 @@ test("Listen uses only a voice built into the device and stops on leaving", asyn
   await openAsk();
   ask();
   fireEvent.click(await screen.findByRole("button", { name: "Listen" }));
-  expect(spoken.map(item => [item.text, item.voice.name])).toEqual([["Okay, so... right, here it is.", "Device"], ["The lock-in is 11 months.", "Device"], ["Yeah, that's from your note, Flat visit.", "Device"]]);
+  expect(spoken.map(item => [item.text, item.voice.name])).toEqual([["Okay, so... right, here it is.", "Device"], ["The lock-in is 11 months.", "Device"]]);
   window.speechSynthesis.cancel.mockClear();
   fireEvent.click(nav().getByRole("button", { name: "All notes" }));
   expect(window.speechSynthesis.cancel).toHaveBeenCalled();
@@ -208,7 +208,7 @@ test("without a device voice or speech recognition, Listen and Speak are not off
   expect(screen.queryByRole("button", { name: "Speak your question" })).toBeNull();
 });
 
-test("asking out loud listens, looks, then answers aloud with the source", async () => {
+test("asking out loud listens, looks, then answers aloud without saying where it came from", async () => {
   askMargin.mockResolvedValue(answered);
   await openAsk();
   click("Speak your question");
@@ -217,8 +217,9 @@ test("asking out loud listens, looks, then answers aloud with the source", async
   await act(async () => click("Done"));
   expect(await screen.findByText("Margin is answering")).toBeVisible();
   expect(askMargin).toHaveBeenCalledWith({ question: "how long is the lock-in" }, expect.any(AbortSignal));
-  expect(spoken.map(item => item.text)).toEqual([expect.stringMatching(/^(Sure|Okay)/), "The lock-in is 11 months.", "Yeah, that's from your note, Flat visit."]);
-  expect(screen.getByText(/From “Flat visit”/)).toBeVisible();
+  expect(spoken.map(item => item.text)).toEqual([expect.stringMatching(/^(Sure|Okay)/), "The lock-in is 11 months."]);
+  expect(screen.queryByText(/from your note|From “/i)).toBeNull();
+  expect(button("Open note")).toBeVisible();
   click("Stop voice");
   expect(screen.queryByRole("button", { name: "Stop voice" })).toBeNull();
   click("Back to chat");
@@ -318,4 +319,14 @@ test("logging out clears the chat", async () => {
   rerender(<App />);
   fireEvent.click(await within(await screen.findByRole("navigation", { name: "Workspace" })).findByRole("button", { name: "Ask" }));
   expect(screen.queryByText("How long is the lock-in?")).toBeNull();
+});
+
+test("when the answer is the note's own line, the voice says it without saying it was written", async () => {
+  askMargin.mockResolvedValue({ ...answered, sentences: [{ text: "- You wrote: lock-in is 11 months", sources: [0] }] });
+  await openAsk();
+  click("Speak your question");
+  recognitions[0].say("how long is the lock-in");
+  await act(async () => click("Done"));
+  expect(await screen.findByText("Lock-in is 11 months")).toBeVisible();
+  expect(spoken.at(-1).text).toBe("Lock-in is 11 months.");
 });

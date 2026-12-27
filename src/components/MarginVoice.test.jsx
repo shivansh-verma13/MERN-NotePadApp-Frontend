@@ -26,10 +26,10 @@ const quote = "Lock-in is 11 months.";
 const notes = [{ _id: "flat", title: "Flat visit", content: quote, revision: 2 }];
 const source = { noteId: "flat", title: "Flat visit", revision: 2, start: 0, end: quote.length, quote };
 const fact = "The lock-in is 11 months.";
-const closing = "Yeah, that's from your note, Flat visit.";
+const second = "The deposit is two months.";
 const answered = {
   status: "answered", sentences: [{ text: fact, sources: [0] }], sources: [source], used: 4, limit: 20,
-  speech: [{ text: fact, ticket: "ticket-fact" }, { text: closing, ticket: "ticket-closing" }],
+  speech: [{ text: fact, ticket: "ticket-fact" }, { text: second, ticket: "ticket-second" }],
 };
 const feature = on => ({ on, version: 1, used: 0, limit: 20 });
 const settings = { available: true, features: { ask: feature(true), tidy: feature(true), photo: feature(true) }, resetsAt: "2026-12-24T00:00:00.000Z" };
@@ -136,7 +136,7 @@ test("out loud, it speaks while looking, then the answer, one clip at a time", a
   expect(heard).toHaveLength(1);
   for (let i = 0; i < 2; i++) await endClip();
   // One line while looking is enough: next come the facts.
-  expect(heard.slice(1)).toEqual([fact, closing]);
+  expect(heard.slice(1)).toEqual([fact, second]);
   expect(speakMargin).toHaveBeenCalledWith({ text: fact, ticket: "ticket-fact" }, expect.any(AbortSignal));
   expect(screen.getByRole("button", { name: "Stop voice" })).toBeVisible();
   await endClip();
@@ -150,7 +150,7 @@ test("the question does not wait for the line said while looking, and an answer 
   expect(askMargin).toHaveBeenCalledTimes(1);
   expect(heard).toEqual([fact]);
   await endClip();
-  expect(heard).toEqual([fact, closing]);
+  expect(heard).toEqual([fact, second]);
 });
 
 test("hearing an answer again fetches nothing new", async () => {
@@ -171,7 +171,7 @@ test("when a clip fails, the browser's voice says the rest with the same words",
   await typeQuestion();
   await listen();
   await endClip();
-  expect(heard).toEqual(["lead-1", "browser: " + fact, "browser: " + closing]);
+  expect(heard).toEqual(["lead-1", "browser: " + fact, "browser: " + second]);
 });
 
 test("once the allowance is used up, the next reply goes straight to the browser", async () => {
@@ -185,7 +185,7 @@ test("once the allowance is used up, the next reply goes straight to the browser
   heard.length = 0;
   await listen();
   expect(speakMargin).toHaveBeenCalledTimes(fetched);
-  expect(heard).toEqual(["browser: Okay, so... right, here it is.", "browser: " + fact, "browser: " + closing]);
+  expect(heard).toEqual(["browser: Okay, so... right, here it is.", "browser: " + fact, "browser: " + second]);
 });
 
 test("if the phone refuses to play, the browser's voice takes over", async () => {
@@ -193,7 +193,7 @@ test("if the phone refuses to play, the browser's voice takes over", async () =>
   await openAsk();
   await typeQuestion();
   await listen();
-  expect(heard).toEqual(["browser: Okay, so... right, here it is.", "browser: " + fact, "browser: " + closing]);
+  expect(heard).toEqual(["browser: Okay, so... right, here it is.", "browser: " + fact, "browser: " + second]);
 });
 
 test.each([
@@ -420,7 +420,7 @@ const busy = () => Promise.reject({ response: { status: 429, data: { status: "bu
 
 test.each([
   ["once is waited out", 1, ["lead-1", fact]],
-  ["twice leaves it to the browser", 2, ["lead-1", "browser: " + fact, "browser: " + closing]],
+  ["twice leaves it to the browser", 2, ["lead-1", "browser: " + fact, "browser: " + second]],
 ])("a busy refusal %s", async (_name, refusals, expected) => {
   let left = refusals;
   speakMargin.mockImplementation(body => body.text === fact && left-- > 0 ? busy() : clip(body));

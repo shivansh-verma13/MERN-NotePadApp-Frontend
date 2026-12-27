@@ -1,4 +1,4 @@
-import { ANSWER, CLOSING, expect, FACT, openAsk, openNotes, played, said, test } from "./support/app.mjs";
+import { ANSWER, SECOND, expect, FACT, openAsk, openNotes, played, said, test } from "./support/app.mjs";
 
 const askOutLoud = page => page.getByRole("button", { name: "Speak your question" }).click();
 // Nothing is pressed: going quiet sends the question.
@@ -17,7 +17,7 @@ test("Ask by text shows the answer with the lines it came from", async ({ page, 
 
   await page.getByRole("button", { name: "Listen" }).click();
   await expect.poll(() => played(page)).toBe(3);
-  expect(api.spoken).toEqual([lead, FACT, CLOSING]);
+  expect(api.spoken).toEqual([lead, FACT, SECOND]);
 });
 
 test("Ask out loud sends the question when the speaker stops and answers in the hosted voice", async ({ page, api }) => {
@@ -27,9 +27,11 @@ test("Ask out loud sends the question when the speaker stops and answers in the 
   await askOutLoud(page);
   await answered(page);
   expect(api.question).toBe("how long is the lock-in");
+  await expect(page.getByText(/from your note|From “/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open note" })).toBeVisible();
   await expect.poll(() => played(page), { timeout: 15000 }).toBe(3);
   // The other fixed lines are fetched only once the answer has been said.
-  expect(api.spoken.slice(0, 3)).toEqual([searching, FACT, CLOSING]);
+  expect(api.spoken.slice(0, 3)).toEqual([searching, FACT, SECOND]);
   expect(await said(page)).toEqual([]);
 });
 
@@ -38,7 +40,7 @@ test("when the hosted voice fails, the browser's voice reads the answer", async 
   await openAsk(page);
   await askOutLoud(page);
   await answered(page);
-  await expect.poll(() => said(page), { timeout: 15000 }).toEqual([FACT, CLOSING]);
+  await expect.poll(() => said(page), { timeout: 15000 }).toEqual([FACT, SECOND]);
 });
 
 test("a speak reply that takes seven seconds still uses the hosted voice", async ({ page, api }) => {
@@ -101,7 +103,7 @@ test("a fixed line heard once is ready on the next visit without asking for it",
   await askOutLoud(page);
   await answered(page);
   await expect.poll(() => played(page), { timeout: 15000 }).toBe(3);
-  expect(api.spoken).toEqual([FACT, CLOSING]);
+  expect(api.spoken).toEqual([FACT, SECOND]);
 });
 
 test("the parts of a long answer are asked for before they are needed, one at a time", async ({ page, api }) => {

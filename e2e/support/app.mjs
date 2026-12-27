@@ -6,11 +6,11 @@ export { expect };
 
 export const QUOTE = "Lock-in is 11 months.";
 export const FACT = "The lock-in is 11 months.";
-export const CLOSING = "Yeah, that's from your note, Flat visit.";
+export const SECOND = "The deposit is two months.";
 const source = { noteId: "a".repeat(24), title: "Flat visit", revision: 1, start: 0, end: QUOTE.length, quote: QUOTE };
 export const ANSWER = {
   status: "answered", sentences: [{ text: FACT, sources: [0] }], sources: [source], used: 1, limit: 20,
-  speech: [{ text: FACT, ticket: "made-up-ticket-1" }, { text: CLOSING, ticket: "made-up-ticket-2" }],
+  speech: [{ text: FACT, ticket: "made-up-ticket-1" }, { text: SECOND, ticket: "made-up-ticket-2" }],
 };
 
 const notes = () => [
